@@ -245,6 +245,7 @@ EXTRA_DIST += AUTHORS
 .PHONY: compile_commands.json
 compile_commands.json:
 	$(AM_V_GEN)compiledb $(MAKE) --always-make all check-programs
+	$(AM_V_GEN)python3 $(srcdir)/script/compile_commands_fuzz.py
 CLEANFILES += compile_commands.json
 
 # pkg-config setup. pc-file declarations happen in the corresponding modules
