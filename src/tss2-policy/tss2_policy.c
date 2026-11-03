@@ -27,7 +27,7 @@
 #include "tss2_policy_types.h"             // for TPMS_POLICY
 #include "tss2_tpm2_types.h"               // for TPM2B_DIGEST, TPMT_HA
 
-#include "ifapi_macros.h"
+#include "util/aux_util.h"
 
 #define LOGMODULE "policy"
 #include "util/log.h" // for LOG_ERROR, str, LOG_TRACE
