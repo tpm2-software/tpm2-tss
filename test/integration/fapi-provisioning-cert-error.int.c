@@ -38,6 +38,7 @@ test_fapi_test_provisioning_cert_error(FAPI_CONTEXT *context) {
     setenv("FAPI_TEST_INT_CERT", "./ca/root-ca/root-ca.cert.pem", 1);
 
     r = Fapi_Provision(context, NULL, NULL, NULL);
+    return_skip_if_not_provisionable(r);
 
     if (r == TSS2_FAPI_RC_GENERAL_FAILURE)
         return EXIT_SUCCESS;

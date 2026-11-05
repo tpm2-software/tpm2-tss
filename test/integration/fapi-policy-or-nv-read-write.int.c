@@ -119,6 +119,7 @@ test_fapi_policy_or_nv_read_write(FAPI_CONTEXT *context) {
     }
 
     r = Fapi_Provision(context, NULL, NULL, NULL);
+    return_skip_if_not_provisionable(r);
     goto_if_error(r, "Error Fapi_Provision", error);
 
     r = pcr_reset(context, 16);

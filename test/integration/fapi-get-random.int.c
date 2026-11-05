@@ -45,6 +45,7 @@ test_fapi_get_random(FAPI_CONTEXT *context) {
     uint8_t *randomBytes = NULL;
 
     r = Fapi_Provision(context, NULL, NULL, NULL);
+    return_skip_if_not_provisionable(r);
     goto_if_error(r, "Error Fapi_Provision", error);
 
     r = Fapi_GetRandom_Async(context, bytesRequested);

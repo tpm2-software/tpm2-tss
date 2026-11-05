@@ -55,6 +55,7 @@ test_fapi_nv_written_policy(FAPI_CONTEXT *context) {
     uint8_t *appDataIn = NULL;
 
     r = Fapi_Provision(context, NULL, NULL, NULL);
+    return_skip_if_not_provisionable(r);
     goto_if_error(r, "Error Fapi_Provision", error);
 
     uint8_t data_src[NV_SIZE] = { 0, 1, 2, 3, 4, 5, 6, 7, 8, 9 };

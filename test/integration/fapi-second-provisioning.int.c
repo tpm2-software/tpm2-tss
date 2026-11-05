@@ -119,6 +119,7 @@ test_fapi_test_second_provisioning(FAPI_CONTEXT *context) {
 
     /* We need to reset the passwords again, in order to not brick physical TPMs */
     r = Fapi_Provision(context, PASSWORD, PASSWORD, NULL);
+    return_skip_if_not_provisionable(r);
     goto_if_error(r, "Error Fapi_Provision", error);
 
     r = pcr_reset(context, 16);

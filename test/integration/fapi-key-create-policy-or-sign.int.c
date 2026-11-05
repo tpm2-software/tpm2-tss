@@ -91,6 +91,7 @@ test_fapi_key_create_policy_or_sign(FAPI_CONTEXT *context) {
     long     policy_size;
 
     r = Fapi_Provision(context, NULL, NULL, NULL);
+    return_skip_if_not_provisionable(r);
     goto_if_error(r, "Error Fapi_Provision", error);
 
     r = pcr_reset(context, 16);

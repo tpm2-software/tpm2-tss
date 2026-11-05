@@ -319,8 +319,7 @@ pcr16_empty(TSS2_SYS_CONTEXT *sys_ctx) {
 void
 pcr16_reset(TSS2_SYS_CONTEXT *sys_ctx) {
     TSS2_RC                rc;
-    TSS2L_SYS_AUTH_COMMAND auth_cmd
-        = { .count = 1, .auths = { { .sessionHandle = TPM2_RH_PW } } };
+    TSS2L_SYS_AUTH_COMMAND auth_cmd = { .count = 1, .auths = { { .sessionHandle = TPM2_RH_PW } } };
 
     do {
         rc = Tss2_Sys_PCR_Reset(sys_ctx, 16, &auth_cmd, NULL);

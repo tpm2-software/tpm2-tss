@@ -32,6 +32,7 @@ test_fapi_test_provisioning_error(FAPI_CONTEXT *context) {
     TSS2_RC r;
 
     r = Fapi_Provision(context, NULL, NULL, NULL);
+    return_skip_if_not_provisionable(r);
 
     if ((r & ~TPM2_RC_N_MASK) == (TPM2_RC_NV_DEFINED & ~TPM2_RC_N_MASK))
         return EXIT_SUCCESS;

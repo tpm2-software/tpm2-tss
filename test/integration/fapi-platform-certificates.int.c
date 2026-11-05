@@ -128,6 +128,7 @@ test_fapi_platform_certificates(FAPI_CONTEXT *context) {
                                                      0x61, 0x61, 0x61, 0x61, 0x61, 0x61, 0x61 } };
 
     r = Fapi_Provision(context, NULL, NULL, NULL);
+    return_skip_if_not_provisionable(r);
     goto_if_error(r, "Error Fapi_Provision", error);
 
     TPM2_CAP capability = TPM2_CAP_HANDLES;
