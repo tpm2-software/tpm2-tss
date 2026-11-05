@@ -307,6 +307,28 @@ pcr16_empty(TSS2_SYS_CONTEXT *sys_ctx) {
     return EXIT_SUCCESS;
 }
 
+/*
+ * PCR 16 is the resettable debug PCR that tests extend. On a simulator each
+ * test gets a fresh TPM, but against a real device (check-device) the PCR
+ * state persists between tests. A test that extends PCR 16 and fails before
+ * resetting it would therefore leave the TPM dirty and trip the pcr16_empty
+ * precondition of every subsequent test. Clear it on teardown (best effort)
+ * so that such a failure does not cascade; a genuinely unclearable PCR 16 is
+ * still caught by the pcr16_empty check before the next test runs.
+ */
+void
+pcr16_reset(TSS2_SYS_CONTEXT *sys_ctx) {
+    TSS2_RC                rc;
+    TSS2L_SYS_AUTH_COMMAND auth_cmd
+        = { .count = 1, .auths = { { .sessionHandle = TPM2_RH_PW } } };
+
+    do {
+        rc = Tss2_Sys_PCR_Reset(sys_ctx, 16, &auth_cmd, NULL);
+    } while (rc == TPM2_RC_YIELDED);
+    if (rc != TSS2_RC_SUCCESS)
+        LOG_WARNING("Could not reset PCR 16 during teardown: 0x%" PRIx32, rc);
+}
+
 int
 dumpstate(TSS2_SYS_CONTEXT *sys_ctx, tpm_state *state_first, bool compare) {
     TSS2_RC               rc;
@@ -532,6 +554,7 @@ test_sys_checks_post(TSS2_TEST_SYS_CONTEXT *test_ctx) {
 void
 test_sys_teardown(TSS2_TEST_SYS_CONTEXT *test_ctx) {
     if (test_ctx) {
+        pcr16_reset(test_ctx->sys_ctx);
         free(test_ctx->tpm_state);
         Tss2_Sys_Finalize(test_ctx->sys_ctx);
         free(test_ctx->sys_ctx);
@@ -700,6 +723,12 @@ test_esys_checks_post(TSS2_TEST_ESYS_CONTEXT *test_ctx) {
 void
 test_esys_teardown(TSS2_TEST_ESYS_CONTEXT *test_ctx) {
     if (test_ctx) {
+        TSS2_SYS_CONTEXT *sys_context = NULL;
+        /* The proxy may have been left intercepting by the test; the reset
+         * below has to actually reach the TPM. */
+        ((TSS2_TCTI_CONTEXT_PROXY *)test_ctx->tcti_proxy_ctx)->state = forwarding;
+        if (Esys_GetSysContext(test_ctx->esys_ctx, &sys_context) == TSS2_RC_SUCCESS)
+            pcr16_reset(sys_context);
         free(test_ctx->tpm_state);
         Esys_Finalize(&test_ctx->esys_ctx);
         Tss2_Tcti_Finalize(test_ctx->tcti_proxy_ctx);
