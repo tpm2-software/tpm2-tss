@@ -215,14 +215,71 @@ transient_empty(TSS2_SYS_CONTEXT *sys_ctx) {
     return EXIT_SUCCESS;
 }
 
+/* True if the given PCR bank is allocated, i.e. has at least one active PCR. */
+static bool
+bank_allocated(const TPML_PCR_SELECTION *banks, TPMI_ALG_HASH hash) {
+    for (UINT32 i = 0; i < banks->count; i++) {
+        const TPMS_PCR_SELECTION *s = &banks->pcrSelections[i];
+        if (s->hash != hash)
+            continue;
+        for (UINT16 b = 0; b < s->sizeofSelect; b++)
+            if (s->pcrSelect[b] != 0)
+                return true;
+    }
+    return false;
+}
+
+/*
+ * The integration tests historically assumed a SHA256 PCR bank. Keep preferring
+ * SHA256, but on a TPM that does not implement it fall back to the strongest
+ * bank that is actually allocated so the pre-/post-test PCR checks still work.
+ * Defaults to SHA256 if the banks cannot be queried.
+ */
+static TPMI_ALG_HASH
+select_pcr_bank(TSS2_SYS_CONTEXT *sys_ctx) {
+    /* Ordered strongest first for the fallback search. */
+    static const TPMI_ALG_HASH strongest_first[]
+        = { TPM2_ALG_SHA512, TPM2_ALG_SHA384, TPM2_ALG_SHA256, TPM2_ALG_SM3_256, TPM2_ALG_SHA1 };
+    TSS2_RC                   rc;
+    TPMI_YES_NO               more_data;
+    TPMS_CAPABILITY_DATA      cap = { 0 };
+    const TPML_PCR_SELECTION *banks;
+
+    do {
+        rc = Tss2_Sys_GetCapability(sys_ctx, NULL, TPM2_CAP_PCRS, 0, TPM2_NUM_PCR_BANKS, &more_data,
+                                    &cap, NULL);
+    } while (rc == TPM2_RC_YIELDED);
+    if (rc != TSS2_RC_SUCCESS) {
+        LOG_WARNING("Could not read PCR banks (0x%" PRIx32 "); assuming SHA256", rc);
+        return TPM2_ALG_SHA256;
+    }
+    banks = &cap.data.assignedPCR;
+
+    /* Preferred bank. */
+    if (bank_allocated(banks, TPM2_ALG_SHA256))
+        return TPM2_ALG_SHA256;
+
+    /* Fallback: strongest allocated bank. */
+    for (size_t p = 0; p < ARRAY_SIZE(strongest_first); p++) {
+        if (bank_allocated(banks, strongest_first[p])) {
+            LOG_WARNING("TPM has no SHA256 PCR bank; using bank 0x%x instead",
+                        (unsigned int)strongest_first[p]);
+            return strongest_first[p];
+        }
+    }
+
+    LOG_WARNING("No known PCR bank is allocated; assuming SHA256");
+    return TPM2_ALG_SHA256;
+}
+
 int
 pcr16_empty(TSS2_SYS_CONTEXT *sys_ctx) {
     TSS2_RC            rc;
+    TPMI_ALG_HASH      bank = select_pcr_bank(sys_ctx);
     TPML_DIGEST        pcr_values = { 0 };
     TPML_PCR_SELECTION pcr_selection
         = { .count = 1,
-            .pcrSelections
-            = { { .hash = TPM2_ALG_SHA256, .sizeofSelect = 3, .pcrSelect = { 0 } } } };
+            .pcrSelections = { { .hash = bank, .sizeofSelect = 3, .pcrSelect = { 0 } } } };
     pcr_selection.pcrSelections[0].pcrSelect[(16 / 8)] = 1 << (16 % 8);
 
     do {
@@ -234,14 +291,15 @@ pcr16_empty(TSS2_SYS_CONTEXT *sys_ctx) {
     }
 
     if (pcr_values.count != 1) {
-        LOG_ERROR("TPM2_PCR_Read for PCR 16 in SHA256 did not return a value");
+        LOG_ERROR("TPM2_PCR_Read for PCR 16 in bank 0x%x did not return a value",
+                  (unsigned int)bank);
         return EXIT_ERROR;
     }
 
     for (UINT16 i = 0; i < pcr_values.digests[0].size; i++) {
         if (pcr_values.digests[0].buffer[i] != 0x00) {
             LOGBLOB_ERROR(&pcr_values.digests[0].buffer[0], pcr_values.digests[0].size,
-                          "PCR 16 in SHA256 is not 0x000..000");
+                          "PCR 16 is not 0x000..000");
             return EXIT_ERROR;
         }
     }
