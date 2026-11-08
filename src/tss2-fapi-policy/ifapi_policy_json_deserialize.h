@@ -106,7 +106,8 @@ ifapi_json_TPMT_POLICYELEMENT_deserialize(json_object *jso, TPMT_POLICYELEMENT *
 TSS2_RC
 ifapi_json_TPML_POLICYELEMENTS_deserialize(json_object *jso, TPML_POLICYELEMENTS **out);
 
+/* Allocates the result; on error *out is NULL. The caller owns the policy. */
 TSS2_RC
-ifapi_json_TPMS_POLICY_deserialize(json_object *jso, struct TPMS_POLICY *out);
+ifapi_json_TPMS_POLICY_deserialize(json_object *jso, struct TPMS_POLICY **out);
 
 #endif /* IFAPI_POLICY_JSON_DESERIALIZE_H */

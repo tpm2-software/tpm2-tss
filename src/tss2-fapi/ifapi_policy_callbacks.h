@@ -28,7 +28,7 @@ typedef TSS2_RC (*Policy_Compare_Object)(struct TPMS_POLICY *policy,
  */
 struct POLICY_LIST {
     const char         *path;   /**< The path of the policy object */
-    struct TPMS_POLICY  policy; /**< The policy object */
+    struct TPMS_POLICY *policy; /**< The policy object */
     struct POLICY_LIST *next;   /**< Pointer to next element */
 };
 

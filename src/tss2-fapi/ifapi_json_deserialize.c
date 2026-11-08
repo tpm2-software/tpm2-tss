@@ -644,10 +644,7 @@ ifapi_json_IFAPI_DUPLICATE_deserialize(json_object *jso, IFAPI_DUPLICATE *out) {
     return_if_error(r, "Bad value for field \"public_parent\".");
 
     if (ifapi_get_sub_object(jso, "policy", &jso2)) {
-        out->policy = calloc(1, sizeof(TPMS_POLICY));
-        goto_if_null2(out->policy, "Out of memory.", r, TSS2_FAPI_RC_MEMORY, error_cleanup);
-
-        r = ifapi_json_TPMS_POLICY_deserialize(jso2, out->policy);
+        r = ifapi_json_TPMS_POLICY_deserialize(jso2, &out->policy);
         goto_if_error(r, "Deserialize policy.", error_cleanup);
     } else {
         out->policy = NULL;
@@ -757,10 +754,7 @@ ifapi_json_IFAPI_OBJECT_deserialize(json_object *jso, IFAPI_OBJECT *out) {
     }
 
     if (ifapi_get_sub_object(jso, "policy", &jso2)) {
-        out->policy = calloc(1, sizeof(TPMS_POLICY));
-        goto_if_null2(out->policy, "Out of memory.", r, TSS2_FAPI_RC_MEMORY, cleanup);
-
-        r = ifapi_json_TPMS_POLICY_deserialize(jso2, out->policy);
+        r = ifapi_json_TPMS_POLICY_deserialize(jso2, &out->policy);
         goto_if_error(r, "Deserialize policy.", cleanup);
     } else {
         out->policy = NULL;
