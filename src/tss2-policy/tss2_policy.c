@@ -10,9 +10,6 @@
 #include <stdlib.h>   // for NULL, free, size_t, calloc
 #include <string.h>   // for memcpy, memset, strlen
 
-#include "fapi_crypto.h"       // for PEM authorization conversion
-#include "fapi_int.h"          // for IPOLICY_EXEC_CTX
-#include "ifapi_policy.h"      // for ifapi_calculate_tree_ex
 #include "ipolicy_calculate.h" // for IPOLICY_EXEC_CTX
 #include "ipolicy_execute.h"   // for IPOLICY_EXEC_CTX
 #include "ipolicy_helpers.h"
@@ -100,7 +97,7 @@ ipolicy_calculate_tree_ex(IPOLICY_EVAL_INST_CTX *context,
 
     statecase(context->state, IPOLICY_INSTANTIATE);
         r = ifapi_policyeval_instantiate_finish(context);
-        FAPI_SYNC(r, "Instantiate policy.", cleanup);
+        TSS2_SYNC(r, "Instantiate policy.", cleanup);
         ifapi_free_node_list(context->policy_elements);
         context->policy_elements = NULL;
 

@@ -13,7 +13,6 @@
 #include <string.h> // for memcpy
 
 #include "fapi_int.h"        // for FAPI_CONTEXT, ENTITY_GET_TP...
-#include "fapi_types.h"      // for UINT8_ARY
 #include "ifapi_io.h"        // for ifapi_io_poll
 #include "ifapi_keystore.h"  // for ifapi_cleanup_ifapi_object
 #include "ifapi_macros.h"    // for check_not_null, return_if_e...
@@ -21,6 +20,7 @@
 #include "tss2_fapi.h"       // for FAPI_CONTEXT, Fapi_GetTpmBlobs
 #include "tss2_mu.h"         // for Tss2_MU_TPM2B_PUBLIC_Marshal
 #include "tss2_tpm2_types.h" // for TPM2B_PUBLIC, TPM2B_PRIVATE
+#include "tss2_types.h"      // for UINT8_ARY
 
 #define LOGMODULE fapi
 #include "util/log.h" // for LOG_TRACE, goto_if_error

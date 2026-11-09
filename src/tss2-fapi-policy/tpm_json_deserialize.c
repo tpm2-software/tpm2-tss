@@ -17,11 +17,10 @@
 #include <string.h>   // for memset, strlen, strncmp
 #include <strings.h>  // for strcasecmp, strncasecmp
 
-#include "ifapi_macros.h" // for return_if_error2, return_error2
-#include "linkhash.h"     // for lh_entry
+#include "json_helpers.h"
+#include "linkhash.h" // for lh_entry
 #include "tpm_json_deserialize.h"
-#include "tss2_fapi.h"    // for ifapi_check_json_object_fields
-#include "tss2_helpers.h" // for ifapi_check_json_object_fields ...
+#include "util/aux_util.h" // for return_if_error2, return_error2
 
 #define LOGMODULE fapijson
 #include "util/log.h" // for LOG_ERROR, LOG_TRACE, return_if_error

@@ -12,8 +12,8 @@
 #include <stdlib.h>
 #include <string.h> // for strcmp, strlen
 
-#include "ifapi_json_serialize.h" // for ifapi_json_UINT8_ARY_serialize
 #include "ipolicy_json_serialize.h"
+#include "json_helpers.h"
 #include "tpm_json_serialize.h" // for ifapi_json_TPM2B_DIGEST_serialize
 #include "tss2_tpm2_types.h"    // for TPM2B_NAME, TPMT_PUBLIC, TPM2B_DIGEST
 

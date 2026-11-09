@@ -3,8 +3,8 @@
  * Copyright 2018-2019, Fraunhofer SIT sponsored by Infineon Technologies AG
  * All rights reserved.
  ******************************************************************************/
-#ifndef FAPI_TYPES_H
-#define FAPI_TYPES_H
+#ifndef TSS2_TYPES_H
+#define TSS2_TYPES_H
 
 #include <stdbool.h>
 #include <stdint.h>
@@ -35,4 +35,4 @@ typedef struct object_node {
     struct object_node *next;   /**< Pointer to next element */
 } NODE_OBJECT_T;
 
-#endif /* FAPI_TYPES_H */
+#endif /* TSS2_TYPES_H */

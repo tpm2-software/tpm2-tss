@@ -11,8 +11,8 @@
 #include <inttypes.h> // for PRIuPTR, PRIx32, uint8_t, PRIi32, PRIu32
 #include <stdio.h>    // for NULL, size_t, sprintf
 
-#include "ifapi_macros.h" // for check_oom, return_error2
 #include "tpm_json_serialize.h"
+#include "util/aux_util.h" // for check_oom, return_error2
 
 #define LOGMODULE fapijson
 #include "util/log.h" // for return_error, return_if_error, return_if_null
