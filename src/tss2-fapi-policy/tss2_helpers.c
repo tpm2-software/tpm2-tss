@@ -186,9 +186,9 @@ ifapi_free_node_list(NODE_OBJECT_T *node) {
  *
  * @param[in] publicInfo The public information of the TPM object.
  * @param[out] name The computed name.
- * @retval TPM2_RC_SUCCESS  or one of the possible errors TSS2_FAPI_RC_BAD_VALUE,
- * TSS2_FAPI_RC_MEMORY, TSS2_FAPI_RC_GENERAL_FAILURE.
- * or return codes of SAPI errors.
+ * @retval TPM2_RC_SUCCESS  or one of the possible errors
+ * TSS2_FAPI_RC_BAD_VALUE, TSS2_FAPI_RC_MEMORY, TSS2_FAPI_RC_GENERAL_FAILURE. or
+ * return codes of SAPI errors.
  * @retval TSS2_FAPI_RC_BAD_REFERENCE a invalid null pointer is passed.
  * @retval TSS2_FAPI_RC_MEMORY if not enough memory can be allocated.
  * @retval TSS2_FAPI_RC_BAD_VALUE if an invalid value was passed into
@@ -396,10 +396,10 @@ ifapi_set_name_hierarchy_object(IFAPI_OBJECT *object) {
  * The object will be cleared and the type of the general fapi object will be
  * set to hierarchy.
  *
- * @param[in,out] hierarchy The caller allocated hierarchy object. The name of the
- *                object will be computed.
- * @param[in] esys_handle The ESAPI handle of the hierarchy which will be added to
- *            to the object.
+ * @param[in,out] hierarchy The caller allocated hierarchy object. The name of
+ * the object will be computed.
+ * @param[in] esys_handle The ESAPI handle of the hierarchy which will be added
+ * to to the object.
  */
 void
 ifapi_init_hierarchy_object(IFAPI_OBJECT *hierarchy, ESYS_TR esys_handle) {

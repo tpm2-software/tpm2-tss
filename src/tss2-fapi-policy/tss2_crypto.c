@@ -268,7 +268,8 @@ cleanup:
  * Starts the computation of a hash digest.
  *
  * @param[out] context The created hash context (callee-allocated).
- * @param[in] hashAlgorithm The TSS hash identifier for the hash algorithm to use.
+ * @param[in] hashAlgorithm The TSS hash identifier for the hash algorithm to
+ * use.
  *
  * @retval TSS2_RC_SUCCESS on success.
  * @retval TSS2_FAPI_RC_BAD_VALUE if hashAlgorithm is invalid

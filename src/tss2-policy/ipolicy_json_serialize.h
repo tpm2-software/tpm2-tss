@@ -3,8 +3,8 @@
  * Copyright 2018-2019, Fraunhofer SIT sponsored by Infineon Technologies AG
  * All rights reserved.
  ******************************************************************************/
-#ifndef IFAPI_POLICY_JSON_SERIALIZE_H
-#define IFAPI_POLICY_JSON_SERIALIZE_H
+#ifndef IPOLICY_JSON_SERIALIZE_H
+#define IPOLICY_JSON_SERIALIZE_H
 
 #include <json.h> // for json_object
 
@@ -109,6 +109,6 @@ TSS2_RC
 ifapi_json_TPML_POLICYELEMENTS_serialize(const TPML_POLICYELEMENTS *in, json_object **jso);
 
 TSS2_RC
-ifapi_json_TPMS_POLICY_serialize(const struct TPMS_POLICY *in, json_object **jso);
+ipolicy_json_TPMS_POLICY_serialize(const struct TPMS_POLICY *in, json_object **jso);
 
-#endif /* IFAPI_POLICY_JSON_SERIALIZE_H */
+#endif /* IPOLICY_JSON_SERIALIZE_H */
