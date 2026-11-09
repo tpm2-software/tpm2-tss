@@ -17,7 +17,7 @@
 
 #include "ifapi_helpers.h"                 // for ifapi_check_json_object_fields
 #include "ifapi_json_deserialize.h"        // for ifapi_json_char_deserialize, GET...
-#include "ifapi_policy_json_deserialize.h" // for ifapi_json_TPMI_POLICYTYP...
+#include "ipolicy_json_deserialize.h" // for ifapi_json_TPMI_POLICYTYP...
 #include "ipolicy_types.h"                 // for TPMS_POLICYSIGNED, TPMU_POLICYEL...
 #include "tpm_json_deserialize.h"          // for ifapi_get_sub_object, ifapi_json...
 #include "tss2_common.h"                   // for TSS2_RC, TSS2_FAPI_RC_BAD_VALUE
@@ -1575,7 +1575,7 @@ deserialize_policy(json_object *jso, TPMS_POLICY *out) {
  * The output slot must not own an existing policy. Errors leave *out NULL.
  */
 TSS2_RC
-ifapi_json_TPMS_POLICY_deserialize(json_object *jso, TPMS_POLICY **out) {
+ipolicy_json_TPMS_POLICY_deserialize(json_object *jso, TPMS_POLICY **out) {
     if (!out)
         return TSS2_FAPI_RC_BAD_REFERENCE;
     *out = NULL;
@@ -1593,4 +1593,21 @@ ifapi_json_TPMS_POLICY_deserialize(json_object *jso, TPMS_POLICY **out) {
     }
     *out = policy;
     return TSS2_RC_SUCCESS;
+}
+
+TSS2_RC
+Tss2_PolicyJsonDeserialize(const char *json, TPMS_POLICY **policy) {
+    if (!policy)
+        return TSS2_POLICY_RC_BAD_REFERENCE;
+    *policy = NULL;
+    if (!json)
+        return TSS2_POLICY_RC_BAD_REFERENCE;
+    json_object *jso = ifapi_parse_json(json);
+    if (!jso)
+        return TSS2_POLICY_RC_BAD_VALUE;
+    TSS2_RC r = ipolicy_json_TPMS_POLICY_deserialize(jso, policy);
+    json_object_put(jso);
+    if ((r & TSS2_RC_LAYER_MASK) == TSS2_FEATURE_RC_LAYER)
+        r = TSS2_POLICY_RC_LAYER | (r & ~TSS2_RC_LAYER_MASK);
+    return r;
 }

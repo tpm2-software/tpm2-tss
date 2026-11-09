@@ -8,11 +8,12 @@
 #endif
 
 #include <inttypes.h> // for PRIx32
+#include <stdlib.h>
 #include <stdio.h>    // for NULL, size_t
 #include <string.h>   // for strcmp, strlen
 
 #include "ifapi_json_serialize.h" // for ifapi_json_UINT8_ARY_serialize
-#include "ifapi_policy_json_serialize.h"
+#include "ipolicy_json_serialize.h"
 #include "tpm_json_serialize.h" // for ifapi_json_TPM2B_DIGEST_serialize
 #include "tss2_tpm2_types.h"    // for TPM2B_NAME, TPMT_PUBLIC, TPM2B_DIGEST
 
@@ -1477,7 +1478,7 @@ ifapi_json_TPML_POLICYELEMENTS_serialize(const TPML_POLICYELEMENTS *in, json_obj
  * @retval TSS2_FAPI_RC_BAD_REFERENCE a invalid null pointer is passed.
  */
 TSS2_RC
-ifapi_json_TPMS_POLICY_serialize(const TPMS_POLICY *in, json_object **jso) {
+ipolicy_json_TPMS_POLICY_serialize(const TPMS_POLICY *in, json_object **jso) {
     return_if_null(in, "Bad reference.", TSS2_FAPI_RC_BAD_REFERENCE);
 
     TSS2_RC      r;
@@ -1516,4 +1517,26 @@ ifapi_json_TPMS_POLICY_serialize(const TPMS_POLICY *in, json_object **jso) {
         return_error(TSS2_FAPI_RC_GENERAL_FAILURE, "Could not add json object.");
     }
     return TSS2_RC_SUCCESS;
+}
+
+TSS2_RC
+Tss2_PolicyJsonSerialize(const TPMS_POLICY *policy, char **json) {
+    if (!json)
+        return TSS2_POLICY_RC_BAD_REFERENCE;
+    *json = NULL;
+    if (!policy)
+        return TSS2_POLICY_RC_BAD_REFERENCE;
+    json_object *jso = NULL;
+    TSS2_RC r = ipolicy_json_TPMS_POLICY_serialize(policy, &jso);
+    if (!r) {
+        const char *string = json_object_to_json_string_ext(jso, JSON_C_TO_STRING_PRETTY);
+        *json = string ? strdup(string) : NULL;
+        if (!*json)
+            r = TSS2_POLICY_RC_MEMORY;
+    }
+    if (jso)
+        json_object_put(jso);
+    if ((r & TSS2_RC_LAYER_MASK) == TSS2_FEATURE_RC_LAYER)
+        r = TSS2_POLICY_RC_LAYER | (r & ~TSS2_RC_LAYER_MASK);
+    return r;
 }
