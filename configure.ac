@@ -45,6 +45,14 @@ case "${host_os}" in
         HOSTOS='BSD'
         LIBSOCKET_LDFLAGS=""
         ;;
+    *mingw*)
+        HOSTOS='Windows'
+        dnl C99 printf (%zu, ...) instead of the msvcrt one
+        ADD_PREPROC_FLAG([-D__USE_MINGW_ANSI_STDIO=1])
+        dnl keep <windows.h> from pulling in winsock.h, wincrypt.h, ...
+        ADD_PREPROC_FLAG([-DWIN32_LEAN_AND_MEAN])
+        LIBSOCKET_LDFLAGS="-lws2_32"
+        ;;
     *)
         #Assume linux
         HOSTOS='Linux'
@@ -55,6 +63,7 @@ AC_SUBST([LIBSOCKET_LDFLAGS])
 AC_SUBST([HOSTOS])
 
 AM_CONDITIONAL(HOSTOS_LINUX, [test x"$HOSTOS" = xLinux])
+AM_CONDITIONAL(HOSTOS_WINDOWS, [test x"$HOSTOS" = xWindows])
 
 AC_ARG_WITH([imameasurements],
             [AS_HELP_STRING([--with-imameasurements=<file>],
@@ -145,6 +154,9 @@ AC_ARG_ENABLE([policy],
             [enable_policy=yes])
 
 AM_CONDITIONAL(POLICY, test "x$enable_policy" = "xyes")
+
+AS_IF([test "x$HOSTOS" = xWindows && test "x$enable_fapi$enable_policy" != xnono],
+      [AC_MSG_ERROR([FAPI and the policy library are not supported on Windows (MinGW) yet; use --disable-fapi --disable-policy])])
 
 AC_ARG_WITH([crypto],
             [AS_HELP_STRING([--with-crypto={ossl,mbed,none}],
@@ -397,7 +409,11 @@ AC_ARG_ENABLE([nodl],
               [AS_HELP_STRING([--enable-nodl],
                               [link against TCTIs directly, do not use dlopen])],
               [],
-              [enable_nodl=no])
+              [AS_IF([test "x$HOSTOS" = xWindows],
+                     [enable_nodl=yes],
+                     [enable_nodl=no])])
+AS_IF([test "x$HOSTOS" = xWindows && test "x$enable_nodl" != xyes],
+      [AC_MSG_ERROR([dlopen based TCTI loading is not supported on Windows (MinGW); use --enable-nodl])])
 AM_CONDITIONAL([NO_DL], [test "x$enable_nodl" = "xyes"])
 AS_IF([test "x$enable_nodl" = "xyes"],
       [AC_DEFINE([NO_DL],[1], [disable use of dlopen])])
