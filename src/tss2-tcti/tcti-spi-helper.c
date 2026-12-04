@@ -224,6 +224,7 @@ spi_tpm_helper_read_reg(TSS2_TCTI_SPI_HELPER_CONTEXT *ctx,
     enum TCTI_SPI_HELPER_REGISTER_ACCESS_TYPE access = TCTI_SPI_HELPER_REGISTER_READ;
     bool                                      has_waitstate = true;
     uint8_t                                   buffer2[68];
+    uint8_t                                   response[68];
     size_t                                    cnt2 = 0;
 
     // Check maximum register transfer size is 64 byte
@@ -263,15 +264,15 @@ spi_tpm_helper_read_reg(TSS2_TCTI_SPI_HELPER_CONTEXT *ctx,
         // Append header
         cnt2 = spi_tpm_helper_no_waitstate_preprocess(access, reg_number, (uint8_t *)buffer,
                                                       buffer2, cnt);
-        // Read register
-        rc = spi_tpm_helper_spi_transfer(ctx, buffer2, buffer2, cnt2);
+        // Read register into a separate buffer, the platform may clear data_in first
+        rc = spi_tpm_helper_spi_transfer(ctx, buffer2, response, cnt2);
         if (rc != TSS2_RC_SUCCESS) {
             spi_tpm_helper_log_register_access(access, reg_number, NULL, cnt, "failed in transfer");
             spi_tpm_helper_end_transaction(ctx);
             return TSS2_TCTI_RC_IO_ERROR;
         }
         // Trim the response
-        spi_tpm_helper_no_waitstate_postprocess(access, (uint8_t *)buffer, buffer2, cnt2);
+        spi_tpm_helper_no_waitstate_postprocess(access, (uint8_t *)buffer, response, cnt2);
     }
 
     // Print debug information and return success
