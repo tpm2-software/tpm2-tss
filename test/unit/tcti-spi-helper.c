@@ -12,7 +12,7 @@
 #include <stdbool.h>  // for false, true, bool
 #include <stdio.h>    // for NULL, size_t
 #include <stdlib.h>   // for free, calloc, malloc
-#include <string.h>   // for memcpy, memcmp
+#include <string.h>   // for memcpy, memcmp, memset
 
 #include "../helper/cmocka_all.h" // for assert_int_equal, assert_true, ass...
 #include "tss2_common.h"          // for TSS2_RC_SUCCESS, TSS2_RC, TSS2_TCT...
@@ -78,6 +78,11 @@ platform_spi_transfer_no_wait_state(void       *user_data,
     static tpm_state_t tpm_state = TPM_DID_VID_HEAD;
 
     assert_string_equal((const char *)user_data, DUMMY_PLATFORM_DATA);
+
+    // Clear the receive buffer first, like the example in doc/tcti-spi-helper.md
+    if (data_in != NULL) {
+        memset(data_in, 0, cnt);
+    }
 
     switch (tpm_state) {
     case TPM_DID_VID_HEAD:
