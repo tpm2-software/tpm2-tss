@@ -9,3 +9,4 @@ URL: https://github.com/tpm2-software/tpm2-tss
 Version: @VERSION@
 Cflags: -I${includedir} -I${includedir}/tss2
 Libs: -ltss2-tcti-mssim -L${libdir}
+Libs.private: @LIBSOCKET_LDFLAGS@

@@ -11,12 +11,15 @@
 
 #include "tss2_common.h" // for TSS2_RC
 #ifdef _WIN32
-#include <BaseTsd.h>
+#include <basetsd.h>
+#include <inttypes.h> // for PRIuPTR
 #include <winsock2.h>
 #include <ws2tcpip.h>
 
 typedef SSIZE_T ssize_t;
 #define POSIX_HOST_NAME_MAX MAX_COMPUTERNAME_LENGTH
+/* printf format for a SOCKET, which is a UINT_PTR on Windows */
+#define PRI_SOCKET PRIuPTR
 
 #else
 #include <errno.h>      // for EINTR, errno
@@ -26,6 +29,7 @@ typedef SSIZE_T ssize_t;
 #define SOCKET              int
 #define INVALID_SOCKET      ((-1))
 #define SOCKET_ERROR        ((-1))
+#define PRI_SOCKET          "d"
 #endif
 
 #define SOCKET_POLL_RD 1

@@ -28,6 +28,15 @@
 #define LOGDEFAULT LOGLEVEL_WARNING
 #endif
 
+/* MinGW builds use the C99 printf (__USE_MINGW_ANSI_STDIO, set by
+ * configure), but gcc checks format(printf) against the msvcrt one.
+ * clang already accepts C99 formats there (cf. mingw-w64 <stdio.h>). */
+#if defined(__MINGW32__) && !defined(__clang__)
+#define LOG_PRINTF_FORMAT gnu_printf
+#else
+#define LOG_PRINTF_FORMAT printf
+#endif
+
 #define LOGL_NONE    0
 #define LOGL_ERROR   2
 #define LOGL_WARNING 3
@@ -144,7 +153,7 @@ void doLog(log_level   loglevel,
            const char *func,
            int         line,
            const char *msg,
-           ...) COMPILER_ATTR(unused, format(printf, 8, 9));
+           ...) COMPILER_ATTR(unused, format(LOG_PRINTF_FORMAT, 8, 9));
 
 void doLogBlob(log_level      loglevel,
                const char    *module,
@@ -156,6 +165,6 @@ void doLogBlob(log_level      loglevel,
                const uint8_t *buffer,
                size_t         size,
                const char    *msg,
-               ...) COMPILER_ATTR(unused, format(printf, 10, 11));
+               ...) COMPILER_ATTR(unused, format(LOG_PRINTF_FORMAT, 10, 11));
 
 #endif /* LOG_H */
