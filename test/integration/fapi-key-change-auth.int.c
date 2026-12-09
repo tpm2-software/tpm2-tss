@@ -82,6 +82,7 @@ test_fapi_key_change_auth(FAPI_CONTEXT *context) {
     char    *certificate = NULL;
 
     r = Fapi_Provision(context, NULL, NULL, NULL);
+    return_skip_if_not_provisionable(r);
 
     goto_if_error(r, "Error Fapi_Provision", error);
 

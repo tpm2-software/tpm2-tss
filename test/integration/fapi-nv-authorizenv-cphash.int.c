@@ -92,6 +92,7 @@ test_fapi_nv_authorizenv_cphash(FAPI_CONTEXT *context) {
     }
 
     r = Fapi_Provision(context, NULL, NULL, NULL);
+    return_skip_if_not_provisionable(r);
     goto_if_error(r, "Error Fapi_Provision", error);
 
     if (strcmp(FAPI_PROFILE, "P_ECC384") == 0 || strcmp(FAPI_PROFILE, "P_RSA3072") == 0) {

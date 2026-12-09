@@ -61,6 +61,7 @@ test_fapi_nv_extend(FAPI_CONTEXT *context) {
     size_t   dest_size;
 
     r = Fapi_Provision(context, NULL, NULL, NULL);
+    return_skip_if_not_provisionable(r);
     goto_if_error(r, "Error Fapi_Provision", error);
 
     /* Test no password, noda set */

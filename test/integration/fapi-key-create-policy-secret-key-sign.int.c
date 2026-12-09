@@ -130,6 +130,7 @@ test_fapi_key_create_policy_secret_key_sign(FAPI_CONTEXT *context) {
     const size_t     plain_text_size = strlen(plain_text);
 
     r = Fapi_Provision(context, NULL, NULL, NULL);
+    return_skip_if_not_provisionable(r);
     goto_if_error(r, "Error Fapi_Provision", error);
 
     /* Create key for policy which will be used for key authorization */

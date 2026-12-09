@@ -86,6 +86,7 @@ test_fapi_provision_template(FAPI_CONTEXT *context) {
     ESYS_TR            nv_handle_nonce = ESYS_TR_NONE;
     TPM2_HANDLE        nv_template_idx;
     TPM2_RC            r;
+    int                result = EXIT_FAILURE;
     TPM2_HANDLE        nv_nonce_idx;
     TPM2_HANDLE        ecc_nv_nonce_idx = 0x01c0000b;
     TPM2_HANDLE        ecc_nv_template_idx = 0x01c0000c;
@@ -232,6 +233,11 @@ test_fapi_provision_template(FAPI_CONTEXT *context) {
     goto_if_error(r, "Error esys nv write successful", error);
 
     r = Fapi_Provision(context, NULL, NULL, NULL);
+    if (r == TSS2_FAPI_RC_AUTHORIZATION_UNKNOWN || r == TSS2_FAPI_RC_AUTHORIZATION_FAILED) {
+        LOG_WARNING("TPM is not provisionable (0x%x). Skipping.", (unsigned int)r);
+        result = EXIT_SKIP;
+        goto error;
+    }
     goto_if_error(r, "Error Fapi_Provision", error);
 
     r = Fapi_Delete(context, "/");
@@ -255,6 +261,11 @@ test_fapi_provision_template(FAPI_CONTEXT *context) {
     goto_if_error(r, "Error esys nv write successful", error);
 
     r = Fapi_Provision(context, NULL, NULL, NULL);
+    if (r == TSS2_FAPI_RC_AUTHORIZATION_UNKNOWN || r == TSS2_FAPI_RC_AUTHORIZATION_FAILED) {
+        LOG_WARNING("TPM is not provisionable (0x%x). Skipping.", (unsigned int)r);
+        result = EXIT_SKIP;
+        goto error;
+    }
     if (r != TSS2_FAPI_RC_NO_CERT) {
         LOG_ERROR("Provisioning with nonce did not fail.");
         goto error;
@@ -284,7 +295,7 @@ error:
         }
     }
     Esys_Finalize(&esys_ctx);
-    return EXIT_FAILURE;
+    return result;
 }
 int
 test_invoke_fapi(FAPI_CONTEXT *fapi_context) {

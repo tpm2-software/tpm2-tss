@@ -150,6 +150,7 @@ test_fapi_key_create_policy_authorize_nv(FAPI_CONTEXT *context)
     LOG_INFO("Policy File: %s", policy_authorize_nv);
 
     r = Fapi_Provision(context, NULL, NULL, NULL);
+    return_skip_if_not_provisionable(r);
     goto_if_error(r, "Error Fapi_Provision", error);
 
     if (strcmp(FAPI_PROFILE, "P_ECC") == 0) {

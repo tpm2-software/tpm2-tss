@@ -127,6 +127,23 @@
         goto label;                                                                                \
     }
 
+/*
+ * Running the FAPI tests against a real TPM that is already in use - e.g. its
+ * hierarchies carry an owner/endorsement/lockout authorization, or the
+ * platform hierarchy has been locked down by firmware - means Fapi_Provision
+ * cannot take ownership and fails with an authorization error. That is an
+ * unusable environment for the test rather than a defect, so skip the test
+ * instead of failing it. Use directly after the Fapi_Provision() call, before
+ * the usual goto_if_error().
+ */
+#define return_skip_if_not_provisionable(rc)                                                       \
+    if ((rc) == TSS2_FAPI_RC_AUTHORIZATION_UNKNOWN || (rc) == TSS2_FAPI_RC_AUTHORIZATION_FAILED) { \
+        LOG_WARNING("TPM is not provisionable (0x%x); it may already be owned or "                 \
+                    "locked by firmware. Skipping.",                                               \
+                    (unsigned int)(rc));                                                           \
+        return EXIT_SKIP;                                                                          \
+    }
+
 #define check_ftell(size, stream, file, label)                                                     \
     (size) = ftell((stream));                                                                      \
     if ((size) < 0) {                                                                              \

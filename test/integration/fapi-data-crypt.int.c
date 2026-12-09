@@ -206,6 +206,7 @@ test_fapi_data_crypt(FAPI_CONTEXT *context) {
     char    *export_data = NULL;
 
     r = Fapi_Provision(context, NULL, NULL, NULL);
+    return_skip_if_not_provisionable(r);
     goto_if_error(r, "Error Fapi_Provision", error);
 
     r = pcr_reset(context, 16);

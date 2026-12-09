@@ -62,6 +62,7 @@ test_fapi_quote(FAPI_CONTEXT *context) {
     size_t   pcr_digest_size = 0;
 
     r = Fapi_Provision(context, NULL, NULL, NULL);
+    return_skip_if_not_provisionable(r);
 
     goto_if_error(r, "Error Fapi_Provision", error);
 

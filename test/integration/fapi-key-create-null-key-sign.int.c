@@ -77,6 +77,7 @@ test_fapi_key_create_null_sign(FAPI_CONTEXT *context) {
         sigscheme = "RSA_PSS";
 
     r = Fapi_Provision(context, NULL, NULL, NULL);
+    return_skip_if_not_provisionable(r);
     goto_if_error(r, "Error Fapi_Provision", error);
 
     r = Fapi_SetAuthCB(context, auth_callback, NULL);
