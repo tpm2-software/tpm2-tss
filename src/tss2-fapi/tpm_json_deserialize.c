@@ -758,6 +758,8 @@ ifapi_json_TPM2_ALG_ID_deserialize(json_object *jso, TPM2_ALG_ID *out) {
         { TPM2_ALG_CAMELLIA, "CAMELLIA" }, { TPM2_ALG_CTR, "CTR" },
         { TPM2_ALG_OFB, "OFB" },           { TPM2_ALG_CBC, "CBC" },
         { TPM2_ALG_CFB, "CFB" },           { TPM2_ALG_ECB, "ECB" },
+        { TPM2_ALG_SHA3_256, "SHA3_256" }, { TPM2_ALG_SHA3_384, "SHA3_384" },
+        { TPM2_ALG_SHA3_512, "SHA3_512" },
     };
 
     const char *s = json_object_get_string(jso);
@@ -1481,6 +1483,7 @@ ifapi_json_TPMI_RH_NV_INDEX_deserialize(json_object *jso, TPMI_RH_NV_INDEX *out)
 TSS2_RC
 ifapi_json_TPMI_ALG_HASH_deserialize(json_object *jso, TPMI_ALG_HASH *out) {
     SUBTYPE_FILTER(TPMI_ALG_HASH, TPM2_ALG_ID, TPM2_ALG_SHA1, TPM2_ALG_SHA256, TPM2_ALG_SHA384,
+                   TPM2_ALG_SHA3_256, TPM2_ALG_SHA3_384, TPM2_ALG_SHA3_512,
                    TPM2_ALG_SHA512, TPM2_ALG_SM3_256, TPM2_ALG_NULL);
 }
 
@@ -1597,6 +1600,18 @@ ifapi_json_TPMU_HA_deserialize(UINT32 selector, json_object *jso, TPMU_HA *out) 
     case TPM2_ALG_SHA512:
         hash_size = TPM2_SHA512_DIGEST_SIZE;
         buffer = &out->sha512[0];
+        break;
+    case TPM2_ALG_SHA3_256:
+        hash_size = TPM2_SHA3_256_DIGEST_SIZE;
+        buffer = &out->sha3_256[0];
+        break;
+    case TPM2_ALG_SHA3_384:
+        hash_size = TPM2_SHA3_384_DIGEST_SIZE;
+        buffer = &out->sha3_384[0];
+        break;
+    case TPM2_ALG_SHA3_512:
+        hash_size = TPM2_SHA3_512_DIGEST_SIZE;
+        buffer = &out->sha3_512[0];
         break;
     case TPM2_ALG_SM3_256:
         hash_size = TPM2_SM3_256_DIGEST_SIZE;
