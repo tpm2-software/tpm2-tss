@@ -263,6 +263,12 @@ get_ossl_hash_md(TPM2_ALG_ID hashAlgorithm) {
         return EVP_sha384();
     case TPM2_ALG_SHA512:
         return EVP_sha512();
+    case TPM2_ALG_SHA3_256:
+        return EVP_sha3_256();
+    case TPM2_ALG_SHA3_384:
+        return EVP_sha3_384();
+    case TPM2_ALG_SHA3_512:
+        return EVP_sha3_512();
 #if HAVE_EVP_SM3 && !defined(OPENSSL_NO_SM3)
     case TPM2_ALG_SM3_256:
         return EVP_sm3();
@@ -293,6 +299,12 @@ get_hash_md(TPM2_ALG_ID hashAlgorithm) {
         return "SHA384";
     case TPM2_ALG_SHA512:
         return "SHA512";
+    case TPM2_ALG_SHA3_256:
+        return "SHA3_256";
+    case TPM2_ALG_SHA3_384:
+        return "SHA3_384";
+    case TPM2_ALG_SHA3_512:
+        return "SHA3_512";
     case TPM2_ALG_SM3_256:
         return "SM3";
     default:
@@ -1510,6 +1522,15 @@ ifapi_hash_get_digest_size(TPM2_ALG_ID hashAlgorithm) {
         break;
     case TPM2_ALG_SM3_256:
         return TPM2_SM3_256_DIGEST_SIZE;
+        break;
+    case TPM2_ALG_SHA3_256:
+        return TPM2_SHA3_256_DIGEST_SIZE;
+        break;
+    case TPM2_ALG_SHA3_384:
+        return TPM2_SHA3_384_DIGEST_SIZE;
+        break;
+    case TPM2_ALG_SHA3_512:
+        return TPM2_SHA3_512_DIGEST_SIZE;
         break;
     default:
         return 0;
