@@ -1186,6 +1186,9 @@ cleanup_policy_elements(TPML_POLICYELEMENTS *policy) {
             if (policy->elements[i].type == POLICYOR) {
                 /* Policy with sub policies */
                 TPML_POLICYBRANCHES *branches = policy->elements[i].element.PolicyOr.branches;
+                /* The branches are NULL if deserialization failed before reaching them. */
+                if (!branches)
+                    continue;
                 for (j = 0; j < branches->count; j++) {
                     SAFE_FREE(branches->authorizations[j].name);
                     SAFE_FREE(branches->authorizations[j].description);
@@ -1213,7 +1216,9 @@ ifapi_cleanup_policy(TPMS_POLICY *policy) {
         SAFE_FREE(policy->description);
         if (policy->policyAuthorizations) {
             for (size_t i = 0; i < policy->policyAuthorizations->count; i++) {
-                if (strcmp(policy->policyAuthorizations->authorizations[i].type, "pem") == 0) {
+                /* The type is NULL if deserialization failed before reaching it. */
+                const char *type = policy->policyAuthorizations->authorizations[i].type;
+                if (type && strcmp(type, "pem") == 0) {
                     SAFE_FREE(policy->policyAuthorizations->authorizations[i].keyPEM);
                     SAFE_FREE(policy->policyAuthorizations->authorizations[i].pemSignature.buffer);
                 }
