@@ -119,7 +119,11 @@ get_number(const char *token, int64_t *num) {
  */
 TSS2_RC
 ifapi_json_char_deserialize(json_object *jso, char **out) {
-    *out = strdup(json_object_get_string(jso));
+    /* A json null has no string value. */
+    const char *str = json_object_get_string(jso);
+    return_if_null(str, "Bad value.", TSS2_FAPI_RC_BAD_VALUE);
+
+    *out = strdup(str);
     return_if_null(*out, "Out of memory.", TSS2_FAPI_RC_MEMORY);
     return TSS2_RC_SUCCESS;
 }

@@ -258,12 +258,71 @@ test_policy_instantiate(void **state) {
     } /* end for each policy file */
 } /* end of cmocka test */
 
+/*
+ * Malformed policy JSON has to be rejected with an error code. It must not
+ * crash the caller, neither in the deserializer nor while the partially built
+ * policy is cleaned up.
+ */
+static void
+check_policy_init_rejects(const char *json) {
+    TSS2_POLICY_CTX *ctx = NULL;
+
+    TSS2_RC rc = Tss2_PolicyInit(json, TPM2_ALG_SHA256, &ctx);
+    assert_int_equal(rc, TSS2_FAPI_RC_BAD_VALUE);
+    assert_null(ctx);
+}
+
+/* "branches" is not an array: cleanup of the half built POLICYOR */
+static void
+test_policy_init_branches_not_array(void **state) {
+    UNUSED(state);
+
+    check_policy_init_rejects(
+        "{\"description\":\"d\",\"policy\":[{\"type\":\"POLICYOR\",\"branches\":true}]}");
+}
+
+/* null as an array element */
+static void
+test_policy_init_null_name_path(void **state) {
+    UNUSED(state);
+
+    check_policy_init_rejects(
+        "{\"description\":\"d\",\"policy\":[{\"type\":\"POLICYNAMEHASH\",\"namePaths\":[null]}]}");
+}
+
+/* null as the value of an attribute bit */
+static void
+test_policy_init_null_attribute_bit(void **state) {
+    UNUSED(state);
+
+    check_policy_init_rejects(
+        "{\"description\":\"d\",\"policy\":[{\"type\":\"POLICYAUTHORIZENV\",\"nvPublic\":{"
+        "\"nvIndex\":25165824,\"nameAlg\":\"SHA256\","
+        "\"attributes\":{\"AUTHREAD\":null,\"TPM2_NT\":\"ORDINARY\"},"
+        "\"authPolicy\":\"\",\"dataSize\":34}}]}");
+}
+
+/* policyAuthorizations entry that is not an object: cleanup of the half built entry */
+static void
+test_policy_init_authorization_not_object(void **state) {
+    UNUSED(state);
+
+    check_policy_init_rejects("{\"description\":\"d\",\"policy\":[{\"type\":\"POLICYPASSWORD\"}],"
+                              "\"policyAuthorizations\":[[]]}");
+}
+
 int
 main(int argc, char *argv[]) {
     UNUSED(argc);
     UNUSED(argv);
 
-    const struct CMUnitTest tests[] = { cmocka_unit_test(test_policy_instantiate) };
+    const struct CMUnitTest tests[] = {
+        cmocka_unit_test(test_policy_instantiate),
+        cmocka_unit_test(test_policy_init_branches_not_array),
+        cmocka_unit_test(test_policy_init_null_name_path),
+        cmocka_unit_test(test_policy_init_null_attribute_bit),
+        cmocka_unit_test(test_policy_init_authorization_not_object),
+    };
 
     return cmocka_run_group_tests(tests, NULL, NULL);
 }
