@@ -61,7 +61,8 @@
             }                                                                                      \
             jso1 = jso2;                                                                           \
         }                                                                                          \
-        if (strlen(SUBSTRING) > 0 && !strstr(json_object_get_string(jso1), SUBSTRING)) {           \
+        const char *field_value = json_object_get_string(jso1);                                    \
+        if (strlen(SUBSTRING) > 0 && (!field_value || !strstr(field_value, SUBSTRING))) {          \
             json_object_put(jso);                                                                  \
             LOG_ERROR("Sub string %s not found.", SUBSTRING);                                      \
             goto error;                                                                            \
