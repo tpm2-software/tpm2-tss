@@ -376,6 +376,8 @@ ifapi_json_UINT8_ARY_deserialize(json_object *jso, UINT8_ARY *out) {
     TSS2_RC r;
 
     const char *hex_string = json_object_get_string(jso);
+    return_if_null(hex_string, "Bad value.", TSS2_BASE_RC_BAD_VALUE);
+
     out->size = strlen(hex_string) / 2;
     out->buffer = malloc(out->size);
     return_if_null(out->buffer, "Out of memory.", TSS2_BASE_RC_MEMORY);
@@ -610,14 +612,16 @@ TSS2_RC
 ifapi_json_UINT16_deserialize(json_object *jso, UINT16 *out) {
     LOG_TRACE("call");
     const char *token = json_object_get_string(jso);
-    int64_t     i64;
+    return_if_null(token, "Bad value.", TSS2_BASE_RC_BAD_VALUE);
+
+    int64_t i64;
     if (!get_number(token, &i64)) {
-        LOG_ERROR("Bad value %s", json_object_get_string(jso));
+        LOG_ERROR("Bad value %s", token);
         return TSS2_BASE_RC_BAD_VALUE;
     }
     *out = (UINT16)i64;
     if ((int64_t)*out != i64) {
-        LOG_ERROR("Bad value %s", json_object_get_string(jso));
+        LOG_ERROR("Bad value %s", token);
         return TSS2_BASE_RC_BAD_VALUE;
     }
     return TSS2_RC_SUCCESS;
@@ -705,6 +709,8 @@ ifapi_json_TPM2_GENERATED_deserialize(json_object *jso, TPM2_GENERATED *out) {
     };
 
     const char *s = json_object_get_string(jso);
+    return_if_null(s, "Bad value.", TSS2_BASE_RC_BAD_VALUE);
+
     const char *str = strip_prefix(s, "TPM_", "TPM2_", "GENERATED_", NULL);
     LOG_TRACE("called for %s parsing %s", s, str);
     TSS2_RC r;
@@ -760,6 +766,8 @@ ifapi_json_TPM2_ALG_ID_deserialize(json_object *jso, TPM2_ALG_ID *out) {
     };
 
     const char *s = json_object_get_string(jso);
+    return_if_null(s, "Bad value.", TSS2_BASE_RC_BAD_VALUE);
+
     const char *str = strip_prefix(s, "TPM_", "TPM2_", "ALG_", "ID_", NULL);
     LOG_TRACE("called for %s parsing %s", s, str);
 
@@ -796,6 +804,8 @@ ifapi_json_TPM2_ECC_CURVE_deserialize(json_object *jso, TPM2_ECC_CURVE *out) {
     };
 
     const char *s = json_object_get_string(jso);
+    return_if_null(s, "Bad value.", TSS2_BASE_RC_BAD_VALUE);
+
     const char *str = strip_prefix(s, "TPM_", "TPM2_", "ECC_", "CURVE_", NULL);
     LOG_TRACE("called for %s parsing %s", s, str);
 
@@ -942,6 +952,8 @@ ifapi_json_TPM2_CC_deserialize(json_object *jso, TPM2_CC *out) {
     };
 
     const char *s = json_object_get_string(jso);
+    return_if_null(s, "Bad value.", TSS2_BASE_RC_BAD_VALUE);
+
     const char *str = strip_prefix(s, "TPM_", "TPM2_", "CC_", NULL);
     LOG_TRACE("called for %s parsing %s", s, str);
 
@@ -985,6 +997,8 @@ ifapi_json_TPM2_EO_deserialize(json_object *jso, TPM2_EO *out) {
     };
 
     const char *s = json_object_get_string(jso);
+    return_if_null(s, "Bad value.", TSS2_BASE_RC_BAD_VALUE);
+
     const char *str = strip_prefix(s, "TPM_", "TPM2_", "EO_", NULL);
     LOG_TRACE("called for %s parsing %s", s, str);
 
@@ -1033,6 +1047,8 @@ ifapi_json_TPM2_ST_deserialize(json_object *jso, TPM2_ST *out) {
     };
 
     const char *s = json_object_get_string(jso);
+    return_if_null(s, "Bad value.", TSS2_BASE_RC_BAD_VALUE);
+
     const char *str = strip_prefix(s, "TPM_", "TPM2_", "ST_", NULL);
     LOG_TRACE("called for %s parsing %s", s, str);
 
@@ -1079,6 +1095,8 @@ ifapi_json_TPM2_PT_PCR_deserialize(json_object *jso, TPM2_PT_PCR *out) {
                 { TPM2_PT_TPM2_PCR_LAST, "LAST" } };
 
     const char *s = json_object_get_string(jso);
+    return_if_null(s, "Bad value.", TSS2_BASE_RC_BAD_VALUE);
+
     const char *str = strip_prefix(s, "TPM_", "TPM2_", "PT_", "PCR_", NULL);
     LOG_TRACE("called for %s parsing %s", s, str);
 
@@ -1410,6 +1428,8 @@ ifapi_json_TPMI_YES_NO_deserialize(json_object *jso, TPMI_YES_NO *out) {
     };
 
     const char *s = json_object_get_string(jso);
+    return_if_null(s, "Bad value.", TSS2_BASE_RC_BAD_VALUE);
+
     const char *str = strip_prefix(s, "TPM_", "TPM2_", "TPMI_", NULL);
     LOG_TRACE("called for %s parsing %s", s, str);
 
@@ -1445,6 +1465,8 @@ ifapi_json_TPMI_RH_HIERARCHY_deserialize(json_object *jso, TPMI_RH_HIERARCHY *ou
     };
 
     const char *s = json_object_get_string(jso);
+    return_if_null(s, "Bad value.", TSS2_BASE_RC_BAD_VALUE);
+
     const char *str = strip_prefix(s, "TPM_", "TPM2_", "TPMI_", "RH_", "HIERARCHY_", NULL);
     LOG_TRACE("called for %s parsing %s", s, str);
 
@@ -4078,6 +4100,8 @@ ifapi_json_TPM2_NT_deserialize(json_object *jso, TPM2_NT *out) {
     };
 
     const char *s = json_object_get_string(jso);
+    return_if_null(s, "Bad value.", TSS2_BASE_RC_BAD_VALUE);
+
     const char *str = strip_prefix(s, "TPM_", "TPM2_", "NT_", NULL);
     LOG_TRACE("called for %s parsing %s", s, str);
 

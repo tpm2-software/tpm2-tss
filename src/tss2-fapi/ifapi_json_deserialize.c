@@ -788,7 +788,9 @@ TSS2_RC
 ifapi_json_IFAPI_EVENT_TYPE_deserialize_txt(json_object *jso, IFAPI_EVENT_TYPE *out) {
     LOG_TRACE("call");
     const char *token = json_object_get_string(jso);
-    int64_t     i64;
+    return_if_null(token, "Bad value.", TSS2_FAPI_RC_BAD_VALUE);
+
+    int64_t i64;
     if (get_number(token, &i64)) {
         *out = (IFAPI_EVENT_TYPE)i64;
         if ((int64_t)*out != i64) {
