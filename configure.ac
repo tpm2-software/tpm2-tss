@@ -15,7 +15,7 @@ m4_ifdef([AM_SILENT_RULES], [AM_SILENT_RULES([yes])]) #Backward compatible setti
 
 AC_CONFIG_HEADERS([config.h])
 
-AC_CONFIG_FILES([Makefile Doxyfile lib/tss2-sys.pc lib/tss2-esys.pc lib/tss2-mu.pc lib/tss2-tcti-device.pc lib/tss2-tcti-mssim.pc lib/tss2-tcti-swtpm.pc lib/tss2-tcti-pcap.pc lib/tss2-tcti-null.pc lib/tss2-tcti-libtpms.pc lib/tss2-rc.pc lib/tss2-tctildr.pc lib/tss2-fapi.pc lib/tss2-tcti-cmd.pc lib/tss2-policy.pc lib/tss2-tcti-spi-helper.pc lib/tss2-tcti-spi-ltt2go.pc lib/tss2-tcti-spidev.pc lib/tss2-tcti-spi-ftdi.pc lib/tss2-tcti-i2c-helper.pc lib/tss2-tcti-i2c-ftdi.pc])
+AC_CONFIG_FILES([Makefile Doxyfile lib/tss2-sys.pc lib/tss2-esys.pc lib/tss2-mu.pc lib/tss2-tcti-device.pc lib/tss2-tcti-mssim.pc lib/tss2-tcti-swtpm.pc lib/tss2-tcti-tbs.pc lib/tss2-tcti-pcap.pc lib/tss2-tcti-null.pc lib/tss2-tcti-libtpms.pc lib/tss2-rc.pc lib/tss2-tctildr.pc lib/tss2-fapi.pc lib/tss2-tcti-cmd.pc lib/tss2-policy.pc lib/tss2-tcti-spi-helper.pc lib/tss2-tcti-spi-ltt2go.pc lib/tss2-tcti-spidev.pc lib/tss2-tcti-spi-ftdi.pc lib/tss2-tcti-i2c-helper.pc lib/tss2-tcti-i2c-ftdi.pc])
 
 # propagate configure arguments to distcheck
 AC_SUBST([DISTCHECK_CONFIGURE_FLAGS],[$ac_configure_args])
@@ -45,6 +45,14 @@ case "${host_os}" in
         HOSTOS='BSD'
         LIBSOCKET_LDFLAGS=""
         ;;
+    *mingw*)
+        HOSTOS='Windows'
+        dnl C99 printf (%zu, ...) instead of the msvcrt one
+        ADD_PREPROC_FLAG([-D__USE_MINGW_ANSI_STDIO=1])
+        dnl keep <windows.h> from pulling in winsock.h, wincrypt.h, ...
+        ADD_PREPROC_FLAG([-DWIN32_LEAN_AND_MEAN])
+        LIBSOCKET_LDFLAGS="-lws2_32"
+        ;;
     *)
         #Assume linux
         HOSTOS='Linux'
@@ -55,6 +63,7 @@ AC_SUBST([LIBSOCKET_LDFLAGS])
 AC_SUBST([HOSTOS])
 
 AM_CONDITIONAL(HOSTOS_LINUX, [test x"$HOSTOS" = xLinux])
+AM_CONDITIONAL(HOSTOS_WINDOWS, [test x"$HOSTOS" = xWindows])
 
 AC_ARG_WITH([imameasurements],
             [AS_HELP_STRING([--with-imameasurements=<file>],
@@ -145,6 +154,9 @@ AC_ARG_ENABLE([policy],
             [enable_policy=yes])
 
 AM_CONDITIONAL(POLICY, test "x$enable_policy" = "xyes")
+
+AS_IF([test "x$HOSTOS" = xWindows && test "x$enable_fapi$enable_policy" != xnono],
+      [AC_MSG_ERROR([FAPI and the policy library are not supported on Windows (MinGW) yet; use --disable-fapi --disable-policy])])
 
 AC_ARG_WITH([crypto],
             [AS_HELP_STRING([--with-crypto={ossl,mbed,none}],
@@ -401,7 +413,11 @@ AC_ARG_ENABLE([nodl],
               [AS_HELP_STRING([--enable-nodl],
                               [link against TCTIs directly, do not use dlopen])],
               [],
-              [enable_nodl=no])
+              [AS_IF([test "x$HOSTOS" = xWindows],
+                     [enable_nodl=yes],
+                     [enable_nodl=no])])
+AS_IF([test "x$HOSTOS" = xWindows && test "x$enable_nodl" != xyes],
+      [AC_MSG_ERROR([dlopen based TCTI loading is not supported on Windows (MinGW); use --enable-nodl])])
 AM_CONDITIONAL([NO_DL], [test "x$enable_nodl" = "xyes"])
 AS_IF([test "x$enable_nodl" = "xyes"],
       [AC_DEFINE([NO_DL],[1], [disable use of dlopen])])

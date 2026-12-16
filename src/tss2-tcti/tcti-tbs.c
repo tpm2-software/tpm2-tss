@@ -16,7 +16,7 @@
 #include <sys/types.h>
 #include <windows.h>
 
-#include <Tbs.h>
+#include <tbs.h>
 
 #include "tss2_tcti.h"
 #include "tss2_tcti_tbs.h"
@@ -104,7 +104,8 @@ tcti_tbs_receive(TSS2_TCTI_CONTEXT *tctiContext,
     TSS2_TCTI_COMMON_CONTEXT *tcti_common = tcti_tbs_down_cast(tcti_tbs);
     TSS2_RC                   rc = TSS2_RC_SUCCESS;
     TBS_RESULT                tbs_rc;
-    int                       original_size;
+    size_t                    original_size;
+    UINT32                    tbs_size;
 
     rc = tcti_common_receive_checks(tcti_common, response_size, TCTI_TBS_MAGIC);
     if (rc != TSS2_RC_SUCCESS) {
@@ -130,10 +131,13 @@ tcti_tbs_receive(TSS2_TCTI_CONTEXT *tctiContext,
     }
 
     original_size = *response_size;
+    /* TBS takes a UINT32 size; do not cast the size_t pointer to PUINT32 */
+    tbs_size = original_size > UINT32_MAX ? UINT32_MAX : (UINT32)original_size;
 
     tbs_rc = Tbsip_Submit_Command(tcti_tbs->hContext, TBS_COMMAND_LOCALITY_ZERO,
                                   TBS_COMMAND_PRIORITY_NORMAL, tcti_tbs->commandBuffer,
-                                  tcti_tbs->commandSize, response_buffer, (PUINT32)response_size);
+                                  tcti_tbs->commandSize, response_buffer, &tbs_size);
+    *response_size = tbs_size;
     if (tbs_rc != TBS_SUCCESS) {
         LOG_ERROR("Failed to submit command to TBS with error: 0x%x", tbs_rc);
         rc = TSS2_TCTI_RC_IO_ERROR;
@@ -233,6 +237,8 @@ Tss2_Tcti_Tbs_Init(TSS2_TCTI_CONTEXT *tctiContext, size_t *size, const char *con
     TBS_RESULT                tbs_rc;
     TBS_CONTEXT_PARAMS2       params;
     TPM_DEVICE_INFO           info;
+
+    UNUSED(conf);
 
     if (tctiContext == NULL) {
         if (size == NULL) {

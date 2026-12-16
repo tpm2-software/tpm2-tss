@@ -77,7 +77,7 @@ tcti_platform_command(TSS2_TCTI_CONTEXT *tctiContext, UINT32 cmd) {
 
     memcpy(buf, &command, sizeof(command));
 
-    LOGBLOB_DEBUG(buf, sizeof(cmd), "Sending %zu bytes to socket %" PRIu32 ":", sizeof(cmd),
+    LOGBLOB_DEBUG(buf, sizeof(cmd), "Sending %zu bytes to socket %" PRI_SOCKET ":", sizeof(cmd),
                   tcti_mssim->platform_sock);
     ret = write_all(tcti_mssim->platform_sock, buf, sizeof(cmd), -1);
     if (ret < sizeof(cmd)) {
@@ -100,7 +100,7 @@ tcti_platform_command(TSS2_TCTI_CONTEXT *tctiContext, UINT32 cmd) {
         return TSS2_TCTI_RC_IO_ERROR;
     }
 #endif
-    LOGBLOB_DEBUG(buf, sizeof(buf), "Received %zu bytes from socket 0x%" PRIx32 ":", read_ret,
+    LOGBLOB_DEBUG(buf, sizeof(buf), "Received %zd bytes from socket %" PRI_SOCKET ":", read_ret,
                   tcti_mssim->platform_sock);
     memcpy(&rsp, buf, sizeof(rsp));
     rsp = BE_TO_HOST_32(rsp);

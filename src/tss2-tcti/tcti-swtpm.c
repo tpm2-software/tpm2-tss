@@ -135,11 +135,7 @@ tcti_control_command(TSS2_TCTI_CONTEXT *tctiContext,
     size_t  req_buf_len = 0;
     uint8_t resp_buf[SWTPM_CTRL_RESP_MAX_LEN] = { 0 };
 
-#ifdef _WIN32
-    int resp_buf_len = sizeof(uint32_t);
-#else
     ssize_t resp_buf_len = sizeof(uint32_t);
-#endif
     if (tcti_swtpm->swtpm_conf.path)
         rc = socket_connect_unix(tcti_swtpm->swtpm_conf.path, 1, &tcti_swtpm->ctrl_sock);
     else
@@ -163,7 +159,7 @@ tcti_control_command(TSS2_TCTI_CONTEXT *tctiContext,
     }
 
     /* transmit */
-    LOGBLOB_DEBUG(req_buf, req_buf_len, "Sending %zu bytes to socket %" PRIu32 ":", req_buf_len,
+    LOGBLOB_DEBUG(req_buf, req_buf_len, "Sending %zu bytes to socket %" PRI_SOCKET ":", req_buf_len,
                   tcti_swtpm->ctrl_sock);
     ret = write_all(tcti_swtpm->ctrl_sock, req_buf, req_buf_len, -1);
     if (ret < req_buf_len) {
@@ -190,7 +186,7 @@ tcti_control_command(TSS2_TCTI_CONTEXT *tctiContext,
         goto out;
     }
 #endif
-    LOGBLOB_DEBUG(resp_buf, resp_buf_len, "Received %zu bytes from socket 0x%" PRIx32 ":",
+    LOGBLOB_DEBUG(resp_buf, resp_buf_len, "Received %zd bytes from socket %" PRI_SOCKET ":",
                   resp_buf_len, tcti_swtpm->ctrl_sock);
 
     /* unmarshal response code */

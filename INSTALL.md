@@ -93,6 +93,28 @@ a compatible and properly configured version of Visual Studio 2019+ and pressing
 Visual Studio 2019+ with "Clang for Windows": https://learn.microsoft.com/en-us/cpp/build/clang-support-msbuild
 Universal CRT overview & setup instructions: https://docs.microsoft.com/en-us/cpp/porting/upgrade-your-code-to-the-universal-crt
 
+### MinGW-w64 (MSYS2)
+The autotools build also works with MinGW-w64, for example in the MSYS2
+UCRT64 environment. Only static libraries are built, TCTIs are linked in
+directly (`--enable-nodl`, the default there), and FAPI and the policy
+library are not supported yet. The TBS TCTI (`libtss2-tcti-tbs`) is built
+in addition to the socket based ones.
+```
+$ pacman -S --needed autoconf-archive git make \
+    mingw-w64-ucrt-x86_64-autotools mingw-w64-ucrt-x86_64-gcc \
+    mingw-w64-ucrt-x86_64-openssl
+$ ./bootstrap
+$ ./configure --disable-shared --with-crypto=ossl \
+    --disable-fapi --disable-policy \
+    --disable-tcti-device --disable-tcti-cmd \
+    --disable-tcti-libtpms --disable-tcti-pcap \
+    --disable-tcti-spi-helper --disable-tcti-spi-ltt2go \
+    --disable-tcti-spidev --disable-tcti-spi-ftdi \
+    --disable-tcti-i2c-helper --disable-tcti-i2c-ftdi
+$ make
+```
+The same configuration is built by the MSYS2 CI job.
+
 # Building From Source
 ## Bootstrapping the Build
 To configure the tpm2-tss source code first run the bootstrap script, which

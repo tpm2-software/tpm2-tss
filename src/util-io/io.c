@@ -53,13 +53,18 @@ read_all(SOCKET fd, uint8_t *data, size_t size, int timeout) {
     ssize_t recvd;
     size_t  recvd_total = 0;
 
-    LOG_DEBUG("reading %zu bytes from fd %d to buffer at 0x%" PRIxPTR, size, fd, (uintptr_t)data);
+#ifdef _WIN32
+    UNUSED(timeout); /* recv() blocks on Windows */
+#endif
+
+    LOG_DEBUG("reading %zu bytes from fd %" PRI_SOCKET " to buffer at 0x%" PRIxPTR, size, fd,
+              (uintptr_t)data);
     do {
 #ifdef _WIN32
         TEMP_RETRY(recvd, recv(fd, (char *)&data[recvd_total], size, 0));
         if (recvd < 0) {
-            LOG_WARNING("read on fd %d failed with errno %d: %s", fd, WSAGetLastError(),
-                        strerror(WSAGetLastError()));
+            LOG_WARNING("read on fd %" PRI_SOCKET " failed with errno %d: %s", fd,
+                        WSAGetLastError(), strerror(WSAGetLastError()));
             return recvd_total;
         }
 #else
@@ -70,17 +75,19 @@ read_all(SOCKET fd, uint8_t *data, size_t size, int timeout) {
                     continue;
                 }
             }
-            LOG_WARNING("read on fd %d failed with errno %d: %s", fd, errno, strerror(errno));
+            LOG_WARNING("read on fd %" PRI_SOCKET " failed with errno %d: %s", fd, errno,
+                        strerror(errno));
             return recvd_total;
         }
 #endif
         if (recvd == 0) {
-            LOG_WARNING("Attempted read %zu bytes from fd %d, but EOF "
+            LOG_WARNING("Attempted read %zu bytes from fd %" PRI_SOCKET ", but EOF "
                         "returned",
                         size, fd);
             return recvd_total;
         }
-        LOGBLOB_DEBUG(&data[recvd_total], recvd, "read %zd bytes from fd %d:", recvd, fd);
+        LOGBLOB_DEBUG(&data[recvd_total], recvd, "read %zd bytes from fd %" PRI_SOCKET ":", recvd,
+                      fd);
         if ((size_t)recvd > (SIZE_MAX - recvd_total)) {
             LOG_ERROR("Overflow for written_total");
             return recvd_total;
@@ -97,16 +104,20 @@ write_all(SOCKET fd, const uint8_t *buf, size_t size, int timeout) {
     ssize_t written = 0;
     size_t  written_total = 0;
 
+#ifdef _WIN32
+    UNUSED(timeout); /* send() blocks on Windows */
+#endif
+
     do {
-        LOG_DEBUG("writing %zu bytes starting at 0x%" PRIxPTR " to fd %d", size - written_total,
-                  (uintptr_t)(buf + written_total), fd);
+        LOG_DEBUG("writing %zu bytes starting at 0x%" PRIxPTR " to fd %" PRI_SOCKET,
+                  size - written_total, (uintptr_t)(buf + written_total), fd);
 #ifdef _WIN32
         TEMP_RETRY(written, send(fd, (const char *)&buf[written_total], size - written_total, 0));
 #else
         TEMP_RETRY(written, write(fd, (const char *)&buf[written_total], size - written_total));
 #endif
         if (written >= 0) {
-            LOG_DEBUG("wrote %zd bytes to fd %d", written, fd);
+            LOG_DEBUG("wrote %zd bytes to fd %" PRI_SOCKET, written, fd);
             if ((size_t)written > (SIZE_MAX - written_total)) {
                 LOG_ERROR("Overflow for written_total");
                 return written_total;
@@ -114,14 +125,14 @@ write_all(SOCKET fd, const uint8_t *buf, size_t size, int timeout) {
             written_total += (size_t)written;
         } else {
 #ifdef _WIN32
-            LOG_ERROR("failed to write to fd %d: %s", fd, strerror(WSAGetLastError()));
+            LOG_ERROR("failed to write to fd %" PRI_SOCKET ": %s", fd, strerror(WSAGetLastError()));
 #else
             if (errno == EAGAIN || errno == EWOULDBLOCK) {
                 if (socket_poll(fd, SOCKET_POLL_WR, timeout) == TSS2_RC_SUCCESS) {
                     continue;
                 }
             }
-            LOG_ERROR("failed to write to fd %d: %s", fd, strerror(errno));
+            LOG_ERROR("failed to write to fd %" PRI_SOCKET ": %s", fd, strerror(errno));
 #endif
             return written_total;
         }
@@ -139,14 +150,14 @@ TSS2_RC
 socket_xmit_buf(SOCKET sock, const void *buf, size_t size, int timeout) {
     size_t ret;
 
-    LOGBLOB_DEBUG(buf, size, "Writing %zu bytes to socket %d:", size, sock);
+    LOGBLOB_DEBUG(buf, size, "Writing %zu bytes to socket %" PRI_SOCKET ":", size, sock);
     ret = write_all(sock, buf, size, timeout);
     if (ret < size) {
 #ifdef _WIN32
-        LOG_ERROR("write to fd %d failed, errno %d: %s", sock, WSAGetLastError(),
+        LOG_ERROR("write to fd %" PRI_SOCKET " failed, errno %d: %s", sock, WSAGetLastError(),
                   strerror(WSAGetLastError()));
 #else
-        LOG_ERROR("write to fd %d failed, errno %d: %s", sock, errno, strerror(errno));
+        LOG_ERROR("write to fd %" PRI_SOCKET " failed, errno %d: %s", sock, errno, strerror(errno));
 #endif
         return TSS2_TCTI_RC_IO_ERROR;
     }
@@ -167,14 +178,15 @@ socket_close(SOCKET *socket) {
     ret = closesocket(*socket);
     WSACleanup();
     if (ret == SOCKET_ERROR) {
-        LOG_WARNING("Failed to close SOCKET %d. errno %d: %s", *socket, WSAGetLastError(),
-                    strerror(WSAGetLastError()));
+        LOG_WARNING("Failed to close SOCKET %" PRI_SOCKET ". errno %d: %s", *socket,
+                    WSAGetLastError(), strerror(WSAGetLastError()));
         return TSS2_TCTI_RC_IO_ERROR;
     }
 #else
     ret = close(*socket);
     if (ret == SOCKET_ERROR) {
-        LOG_WARNING("Failed to close SOCKET %d. errno %d: %s", *socket, errno, strerror(errno));
+        LOG_WARNING("Failed to close SOCKET %" PRI_SOCKET ". errno %d: %s", *socket, errno,
+                    strerror(errno));
         return TSS2_TCTI_RC_IO_ERROR;
     }
 #endif
@@ -186,7 +198,8 @@ socket_close(SOCKET *socket) {
 static TSS2_RC
 socket_set_nodelay(SOCKET sock) {
     int flag = 1;
-    if (setsockopt(sock, IPPROTO_TCP, TCP_NODELAY, &flag, sizeof(flag)) < 0) {
+    /* the cast is for Windows, where optval is a const char * */
+    if (setsockopt(sock, IPPROTO_TCP, TCP_NODELAY, (const char *)&flag, sizeof(flag)) < 0) {
         return TSS2_TCTI_RC_IO_ERROR;
     }
     return TSS2_RC_SUCCESS;
@@ -279,6 +292,9 @@ socket_connect(const char *hostname, uint16_t port, int control, SOCKET *sock) {
 TSS2_RC
 socket_connect_unix(const char *path, int control, SOCKET *sock) {
 #ifdef _WIN32
+    UNUSED(path);
+    UNUSED(control);
+    UNUSED(sock);
     return TSS2_TCTI_RC_BAD_REFERENCE;
 #else
     struct sockaddr_un saddr;
@@ -323,6 +339,8 @@ socket_set_nonblock(SOCKET sock) {
     flgs |= O_NONBLOCK;
     if (fcntl(sock, F_SETFL, flgs) != 0)
         return TSS2_TCTI_RC_IO_ERROR;
+#else
+    UNUSED(sock);
 #endif
     return TSS2_RC_SUCCESS;
 }
@@ -354,15 +372,19 @@ socket_poll(SOCKET sock, int wait_flags, int timeout) {
 
     TEMP_RETRY(rc_poll, poll(&fds, nfds, timeout));
     if (rc_poll < 0) {
-        LOG_ERROR("Failed to poll for response from fd %d, got errno %d: %s", sock, errno,
-                  strerror(errno));
+        LOG_ERROR("Failed to poll for response from fd %" PRI_SOCKET ", got errno %d: %s", sock,
+                  errno, strerror(errno));
         return TSS2_TCTI_RC_IO_ERROR;
     } else if (rc_poll == 0) {
-        LOG_INFO("Poll timed out on fd %d.", sock);
+        LOG_INFO("Poll timed out on fd %" PRI_SOCKET ".", sock);
         return TSS2_TCTI_RC_TRY_AGAIN;
     } else if (fds.revents == POLLIN) {
         return TSS2_RC_SUCCESS;
     }
+#else
+    UNUSED(sock);
+    UNUSED(wait_flags);
+    UNUSED(timeout);
 #endif
     return TSS2_RC_SUCCESS;
 }

@@ -1,0 +1,75 @@
+# SPDX-FileCopyrightText: 2026 nuts-i77
+# SPDX-License-Identifier: BSD-2-Clause
+
+name: MSYS2 CI
+
+on:
+  [push, pull_request]
+
+jobs:
+  msys2-ucrt64:
+    if: github.event_name != 'push' || github.repository == 'tpm2-software/tpm2-tss'
+    runs-on: windows-latest
+    defaults:
+      run:
+        shell: msys2 {0}
+    steps:
+      # .gitattributes has "* text=auto", so with the runner's
+      # core.autocrlf=true the m4 files would be checked out with CRLF,
+      # which breaks autoconf
+      - name: Keep LF line endings
+        shell: pwsh
+        run: git config --global core.autocrlf input
+
+      - name: Checkout Code
+        uses: actions/checkout@v4
+        with:
+          # the tags make bootstrap generate a non-release version, so that
+          # configure enables -Werror
+          fetch-depth: 0
+
+      - name: Set up MSYS2
+        uses: msys2/setup-msys2@v2
+        with:
+          msystem: UCRT64
+          update: true
+          install: >-
+            autoconf-archive
+            git
+            make
+          pacboy: >-
+            autotools:p
+            gcc:p
+            openssl:p
+
+      - name: Bootstrap
+        run: ./bootstrap
+
+      - name: Configure
+        run: |
+          ./configure \
+            --disable-shared --enable-static \
+            --with-crypto=ossl \
+            --disable-fapi --disable-policy \
+            --disable-tcti-device --disable-tcti-cmd \
+            --disable-tcti-libtpms --disable-tcti-pcap \
+            --disable-tcti-spi-helper --disable-tcti-spi-ltt2go \
+            --disable-tcti-spidev --disable-tcti-spi-ftdi \
+            --disable-tcti-i2c-helper --disable-tcti-i2c-ftdi \
+            --disable-doxygen-doc
+
+      - name: Build
+        run: make -j"$(nproc)"
+
+      - name: Install
+        run: make install DESTDIR="$PWD/destdir"
+
+      - name: Show the installed libraries
+        run: find destdir -name '*.a' -o -name '*.pc' | sort
+
+      - name: Upload config.log
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: msys2-config.log
+          path: config.log
