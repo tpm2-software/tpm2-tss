@@ -16,6 +16,7 @@
 #include "../helper/cmocka_all.h"          // for assert_int_equal, assert_...
 #include "fapi_types.h"                    // for UINT8_ARY
 #include "ifapi_helpers.h"                 // for ifapi_cleanup_policy
+#include "ifapi_ima_eventlog.h"            // for IFAPI_IMA_EVENT_TYPE
 #include "ifapi_json_deserialize.h"        // for ifapi_json_IFAPI_OBJECT_d...
 #include "ifapi_keystore.h"                // for IFAPI_OBJECT, IFAPI_KEY
 #include "ifapi_policy_json_deserialize.h" // for ifapi_json_TPMS_POLICY_de...
@@ -2336,6 +2337,28 @@ check_invalid_json(void **state) {
     assert_null(jso);
 }
 
+static void
+check_json_null_string_values(void **state) {
+    UNUSED(state);
+
+    UINT8_ARY            byte_array = { 0 };
+    IFAPI_EVENT_TYPE     event_type;
+    IFAPI_IMA_EVENT_TYPE ima_event_type;
+    TPMI_POLICYTYPE      policy_type;
+    TPM2_ALG_ID          alg_id;
+    UINT16               uint16;
+
+    assert_int_equal(ifapi_json_UINT8_ARY_deserialize(NULL, &byte_array), TSS2_FAPI_RC_BAD_VALUE);
+    assert_int_equal(ifapi_json_IFAPI_EVENT_TYPE_deserialize_txt(NULL, &event_type),
+                     TSS2_FAPI_RC_BAD_VALUE);
+    assert_int_equal(ifapi_json_IFAPI_IMA_EVENT_TYPE_deserialize_txt(NULL, &ima_event_type),
+                     TSS2_FAPI_RC_BAD_VALUE);
+    assert_int_equal(ifapi_json_TPMI_POLICYTYPE_deserialize_txt(NULL, &policy_type),
+                     TSS2_FAPI_RC_BAD_VALUE);
+    assert_int_equal(ifapi_json_TPM2_ALG_ID_deserialize(NULL, &alg_id), TSS2_FAPI_RC_BAD_VALUE);
+    assert_int_equal(ifapi_json_UINT16_deserialize(NULL, &uint16), TSS2_FAPI_RC_BAD_VALUE);
+}
+
 int
 main(int argc, char *argv[]) {
     const struct CMUnitTest tests[] = {
@@ -2345,6 +2368,7 @@ main(int argc, char *argv[]) {
         cmocka_unit_test(check_json_to_bin),       cmocka_unit_test(check_bin),
         cmocka_unit_test(check_policy_bin),        cmocka_unit_test(check_error),
         cmocka_unit_test(check_json_policy),       cmocka_unit_test(check_invalid_json),
+        cmocka_unit_test(check_json_null_string_values),
     };
     return cmocka_run_group_tests(tests, NULL, NULL);
 }

@@ -64,7 +64,11 @@ check_policy(char *policy, policy_digests *digests) {
         }
 
         digest_str = json_object_get_string(jso_digest);
-        LOG_ERROR("Searching for hash: %s", json_object_get_string(jso_digest));
+        if (!digest_str) {
+            LOG_ERROR("Policy error: digest is not a string");
+            goto error;
+        }
+        LOG_ERROR("Searching for hash: %s", digest_str);
         if (strlen(digest_str) == 64 && strcmp(digest_str, digests->sha256) != 0)
             printf(" ");
         if (strlen(digest_str) == 64) {

@@ -116,7 +116,12 @@ test_fapi_quote(FAPI_CONTEXT *context) {
         LOG_ERROR("No public key eyported.");
         goto error;
     }
-    pubkey_pem = strdup(json_object_get_string(jso_public));
+    const char *pubkey = json_object_get_string(jso_public);
+    if (!pubkey) {
+        LOG_ERROR("No public key data.");
+        goto error;
+    }
+    pubkey_pem = strdup(pubkey);
     if (!pubkey_pem) {
         LOG_ERROR("Out of memory.");
         goto error;
