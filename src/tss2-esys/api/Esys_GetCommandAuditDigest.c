@@ -195,8 +195,11 @@ Esys_GetCommandAuditDigest_Async(ESYS_CONTEXT          *esysContext,
     else
         iesys_compute_session_value(esysContext->session_tab[0], NULL, NULL);
 
-    iesys_compute_session_value(esysContext->session_tab[1], &signHandleNode->rsrc.name,
-                                &signHandleNode->auth);
+    if (signHandleNode != NULL)
+        iesys_compute_session_value(esysContext->session_tab[1], &signHandleNode->rsrc.name,
+                                    &signHandleNode->auth);
+    else
+        iesys_compute_session_value(esysContext->session_tab[1], NULL, NULL);
     iesys_compute_session_value(esysContext->session_tab[2], NULL, NULL);
 
     /* Generate the auth values and set them in the SAPI command buffer */

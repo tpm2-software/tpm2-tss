@@ -20,10 +20,14 @@
 
 /** This test ensures that passing TPM_RH_NULL for a command handle
  *  that accepts TPMI_DH_OBJECT+ works correctly when the corresponding
- *  authorization session is TPM_RH_PW.
+ *  authorization session is TPM_RH_PW or an HMAC session.
  *
  * Tested ESYS commands:
+ *  - Esys_FlushContext() (M)
+ *  - Esys_GetCommandAuditDigest() (O)
+ *  - Esys_GetSessionAuditDigest() (O)
  *  - Esys_GetTime() (O)
+ *  - Esys_StartAuthSession() (M)
  *
  * @param[in,out] esys_context The ESYS_CONTEXT.
  * @retval EXIT_FAILURE
@@ -38,6 +42,8 @@ test_esys_get_time(ESYS_CONTEXT *esys_context) {
 
     TPM2B_ATTEST   *timeInfo = NULL;
     TPMT_SIGNATURE *signature = NULL;
+    ESYS_TR         session = ESYS_TR_NONE;
+    TPMT_SYM_DEF    symmetric = { .algorithm = TPM2_ALG_NULL };
 
     ESYS_TR         privacyAdminHandle = ESYS_TR_RH_ENDORSEMENT;
     TPMT_SIG_SCHEME inScheme = { .scheme = TPM2_ALG_NULL };
@@ -57,9 +63,56 @@ test_esys_get_time(ESYS_CONTEXT *esys_context) {
 
     Esys_Free(timeInfo);
     Esys_Free(signature);
+    timeInfo = NULL;
+    signature = NULL;
+
+    /*
+     * ESYS_TR_NONE as sign handle together with an HMAC session used to
+     * crash inside ESYS. The TPM may still refuse the HMAC, so only check
+     * that the calls return.
+     */
+    r = Esys_StartAuthSession(esys_context, ESYS_TR_NONE, ESYS_TR_NONE, ESYS_TR_NONE, ESYS_TR_NONE,
+                              ESYS_TR_NONE, NULL, TPM2_SE_HMAC, &symmetric, TPM2_ALG_SHA256,
+                              &session);
+    goto_if_error(r, "Error: During initialization of session", error);
+
+    r = Esys_GetTime(esys_context, privacyAdminHandle, ESYS_TR_NONE, ESYS_TR_PASSWORD, session,
+                     ESYS_TR_NONE, &qualifyingData, &inScheme, &timeInfo, &signature);
+    LOG_INFO("GetTime with HMAC session returned 0x%08x", r);
+    Esys_Free(timeInfo);
+    Esys_Free(signature);
+    timeInfo = NULL;
+    signature = NULL;
+
+    r = Esys_GetCommandAuditDigest(esys_context, privacyAdminHandle, ESYS_TR_NONE, ESYS_TR_PASSWORD,
+                                   session, ESYS_TR_NONE, &qualifyingData, &inScheme, &timeInfo,
+                                   &signature);
+    LOG_INFO("GetCommandAuditDigest with HMAC session returned 0x%08x", r);
+    Esys_Free(timeInfo);
+    Esys_Free(signature);
+    timeInfo = NULL;
+    signature = NULL;
+
+    r = Esys_GetSessionAuditDigest(esys_context, privacyAdminHandle, ESYS_TR_NONE, session,
+                                   ESYS_TR_PASSWORD, session, ESYS_TR_NONE, &qualifyingData,
+                                   &inScheme, &timeInfo, &signature);
+    LOG_INFO("GetSessionAuditDigest with HMAC session returned 0x%08x", r);
+
+    r = Esys_FlushContext(esys_context, session);
+    session = ESYS_TR_NONE;
+    goto_if_error(r, "Error: FlushContext", error);
+
+    Esys_Free(timeInfo);
+    Esys_Free(signature);
     return EXIT_SUCCESS;
 
 error:
+
+    if (session != ESYS_TR_NONE) {
+        if (Esys_FlushContext(esys_context, session) != TSS2_RC_SUCCESS) {
+            LOG_ERROR("Cleanup session failed.");
+        }
+    }
 
     Esys_Free(timeInfo);
     Esys_Free(signature);
