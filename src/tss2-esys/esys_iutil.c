@@ -376,8 +376,8 @@ iesys_compute_encrypted_salt(ESYS_CONTEXT           *esys_context,
     TSS2_RC             r = TSS2_RC_SUCCESS;
     size_t              keyHash_size = 0;
     size_t              cSize = 0;
-    TPM2B_ECC_PARAMETER Z; /* X coordinate of privKey*publicKey */
-    TPMS_ECC_POINT      Q; /* Public point of ephemeral key */
+    TPM2B_ECC_PARAMETER Z = { 0 }; /* X coordinate of privKey*publicKey */
+    TPMS_ECC_POINT      Q;         /* Public point of ephemeral key */
 
     if (tpmKeyNode == 0) {
         encryptedSalt->size = 0;
@@ -414,7 +414,7 @@ iesys_compute_encrypted_salt(ESYS_CONTEXT           *esys_context,
         r = iesys_crypto_get_ecdh_point(&esys_context->crypto_backend, &pub,
                                         sizeof(TPMU_ENCRYPTED_SECRET), &Z, &Q,
                                         (BYTE *)&encryptedSalt->secret[0], &cSize);
-        return_if_error(r, "During computation of ECC public key.");
+        goto_if_error(r, "During computation of ECC public key.", cleanup);
         encryptedSalt->size = cSize;
 
         /* Compute salt from Z with KDFe */
@@ -422,14 +422,18 @@ iesys_compute_encrypted_salt(ESYS_CONTEXT           *esys_context,
                               tpmKeyNode->rsrc.misc.rsrc_key_pub.publicArea.nameAlg, &Z, "SECRET",
                               &Q.x, &pub.publicArea.unique.ecc.x, keyHash_size * 8,
                               &esys_context->salt.buffer[0]);
-        return_if_error(r, "During KDFe computation.");
+        goto_if_error(r, "During KDFe computation.", cleanup);
         esys_context->salt.size = keyHash_size;
         break;
     default:
         LOG_ERROR("Not implemented");
-        return TSS2_ESYS_RC_GENERAL_FAILURE;
+        goto_error(r, TSS2_ESYS_RC_GENERAL_FAILURE, "Not implemented", cleanup);
         break;
     }
+
+cleanup:
+    /* Z is the shared secret of the ephemeral key and the TPM key. */
+    secure_mem_zero(&Z, sizeof(Z));
     return r;
 }
 
@@ -561,6 +565,102 @@ iesys_restore_session_flags(ESYS_CONTEXT *esys_context) {
  * @retval TSS2_ESYS_RC_GENERAL_FAILURE for errors of the crypto library.
  * @retval TSS2_SYS_RC_* for SAPI errors.
  */
+/** Encrypt the first command parameter with the key of one decrypt session.
+ *
+ * The parameter key is derived with KDFa from the session value, and the
+ * parameter is encrypted in a copy of the command buffer which is then handed
+ * back to SAPI. The copy holds the plaintext and the derived buffer holds the
+ * key, so both are zeroized on every exit.
+ *
+ * @param[in] esys_context The ESYS_CONTEXT.
+ * @param[in,out] rsrc_session The session with the decrypt attribute set.
+ * @retval TSS2_RC_SUCCESS on success.
+ * @retval TSS2_ESYS_RC_BAD_VALUE for invalid parameters.
+ * @retval TSS2_ESYS_RC_GENERAL_FAILURE for errors of the crypto library.
+ * @retval TSS2_ESYS_RC_NOT_IMPLEMENTED if hash algorithm is not implemented.
+ * @retval TSS2_SYS_RC_* for SAPI errors.
+ */
+static TSS2_RC
+iesys_encrypt_one_param(ESYS_CONTEXT *esys_context, IESYS_SESSION *rsrc_session) {
+    TPMT_SYM_DEF  *symDef = &rsrc_session->symmetric;
+    const uint8_t *paramBuffer;
+    size_t         hlen, key_len, paramSize = 0;
+    TSS2_RC        r;
+
+    r = iesys_crypto_hash_get_digest_size(rsrc_session->authHash, &hlen);
+    return_if_error(r, "get digest size");
+    r = iesys_check_sym_key_bits(symDef);
+    return_if_error(r, "Invalid symmetric key size for parameter encryption");
+
+    key_len = TPM2_MAX_SYM_KEY_BYTES + TPM2_MAX_SYM_BLOCK_SIZE;
+    if (key_len % hlen > 0)
+        key_len = key_len + hlen - (key_len % hlen);
+    uint8_t symKey[key_len];
+
+    r = Tss2_Sys_GetDecryptParam(esys_context->sys, &paramSize, &paramBuffer);
+    return_if_error(r, "Encryption not possible");
+    if (paramSize == 0)
+        return TSS2_RC_SUCCESS;
+
+    BYTE encrypt_buffer[paramSize];
+    memcpy(&encrypt_buffer[0], paramBuffer, paramSize);
+    LOGBLOB_DEBUG(paramBuffer, paramSize, "param to encrypt");
+
+    /* AES encryption with key derived with KDFa */
+    if (symDef->algorithm == TPM2_ALG_AES) {
+        if (symDef->mode.aes != TPM2_ALG_CFB) {
+            goto_error(r, TSS2_ESYS_RC_BAD_VALUE, "Invalid symmetric mode (must be CFB)", cleanup);
+        }
+        r = iesys_crypto_KDFa(&esys_context->crypto_backend, rsrc_session->authHash,
+                              &rsrc_session->sessionValue[0], rsrc_session->sizeSessionValue, "CFB",
+                              &rsrc_session->nonceCaller, &rsrc_session->nonceTPM,
+                              symDef->keyBits.aes + AES_BLOCK_SIZE_IN_BYTES * 8, NULL, &symKey[0],
+                              FALSE);
+        goto_if_error(r, "while computing KDFa", cleanup);
+
+        size_t aes_off = (symDef->keyBits.aes + 7) / 8;
+        r = iesys_crypto_aes_encrypt(&esys_context->crypto_backend, &symKey[0], symDef->algorithm,
+                                     symDef->keyBits.aes, symDef->mode.aes, &encrypt_buffer[0],
+                                     paramSize, &symKey[aes_off]);
+        goto_if_error(r, "AES encryption not possible", cleanup);
+    } else if (symDef->algorithm == TPM2_ALG_SM4) {
+        /* SM4 encryption with key derived with KDFa */
+        if (symDef->mode.sm4 != TPM2_ALG_CFB) {
+            goto_error(r, TSS2_ESYS_RC_BAD_VALUE, "Invalid symmetric mode (must be CFB)", cleanup);
+        }
+        r = iesys_crypto_KDFa(&esys_context->crypto_backend, rsrc_session->authHash,
+                              &rsrc_session->sessionValue[0], rsrc_session->sizeSessionValue, "CFB",
+                              &rsrc_session->nonceCaller, &rsrc_session->nonceTPM,
+                              symDef->keyBits.sm4 + SM4_BLOCK_SIZE_IN_BYTES * 8, NULL, &symKey[0],
+                              FALSE);
+        goto_if_error(r, "while computing KDFa", cleanup);
+
+        size_t sm4_off = (symDef->keyBits.sm4 + 7) / 8;
+        r = iesys_crypto_sm4_encrypt(&esys_context->crypto_backend, &symKey[0], symDef->algorithm,
+                                     symDef->keyBits.sm4, symDef->mode.sm4, &encrypt_buffer[0],
+                                     paramSize, &symKey[sm4_off]);
+        goto_if_error(r, "SM4 encryption not possible", cleanup);
+    }
+    /* XOR obfuscation of parameter */
+    else if (symDef->algorithm == TPM2_ALG_XOR) {
+        r = iesys_xor_parameter_obfuscation(
+            &esys_context->crypto_backend, rsrc_session->authHash, &rsrc_session->sessionValue[0],
+            rsrc_session->sizeSessionValue, &rsrc_session->nonceCaller, &rsrc_session->nonceTPM,
+            &encrypt_buffer[0], paramSize);
+        goto_if_error(r, "XOR obfuscation not possible.", cleanup);
+
+    } else {
+        goto_error(r, TSS2_ESYS_RC_BAD_VALUE,
+                   "Invalid symmetric algorithm (should be XOR, AES, or SM4)", cleanup);
+    }
+    r = Tss2_Sys_SetDecryptParam(esys_context->sys, paramSize, &encrypt_buffer[0]);
+
+cleanup:
+    secure_mem_zero(&encrypt_buffer[0], paramSize);
+    secure_mem_zero(&symKey[0], key_len);
+    return r;
+}
+
 TSS2_RC
 iesys_encrypt_param(ESYS_CONTEXT *esys_context, TPM2B_NONCE **decryptNonce, int *decryptNonceIdx) {
     TPM2B_NONCE *encryptNonce = NULL;
@@ -589,7 +689,6 @@ iesys_encrypt_param(ESYS_CONTEXT *esys_context, TPM2B_NONCE **decryptNonce, int 
         if (session == NULL)
             continue;
         IESYS_SESSION *rsrc_session = &session->rsrc.misc.rsrc_session;
-        TPMT_SYM_DEF  *symDef = &rsrc_session->symmetric;
 
         if (rsrc_session->sessionAttributes & TPMA_SESSION_ENCRYPT) {
             esys_context->encryptNonceIdx = i;
@@ -602,80 +701,8 @@ iesys_encrypt_param(ESYS_CONTEXT *esys_context, TPM2B_NONCE **decryptNonce, int 
         if (rsrc_session->sessionAttributes & TPMA_SESSION_DECRYPT) {
             *decryptNonceIdx = i;
             *decryptNonce = &rsrc_session->nonceTPM;
-            size_t hlen;
-            r = iesys_crypto_hash_get_digest_size(rsrc_session->authHash, &hlen);
-            return_if_error(r, "get digest size");
-            r = iesys_check_sym_key_bits(symDef);
-            return_if_error(r, "Invalid symmetric key size for parameter encryption");
-            size_t key_len = TPM2_MAX_SYM_KEY_BYTES + TPM2_MAX_SYM_BLOCK_SIZE;
-            if (key_len % hlen > 0)
-                key_len = key_len + hlen - (key_len % hlen);
-            uint8_t        symKey[key_len];
-            size_t         paramSize = 0;
-            const uint8_t *paramBuffer;
-
-            r = Tss2_Sys_GetDecryptParam(esys_context->sys, &paramSize, &paramBuffer);
-            return_if_error(r, "Encryption not possible");
-
-            if (paramSize == 0)
-                continue;
-
-            BYTE encrypt_buffer[paramSize];
-            memcpy(&encrypt_buffer[0], paramBuffer, paramSize);
-            LOGBLOB_DEBUG(paramBuffer, paramSize, "param to encrypt");
-
-            /* AES encryption with key derived with KDFa */
-            if (symDef->algorithm == TPM2_ALG_AES) {
-                if (symDef->mode.aes != TPM2_ALG_CFB) {
-                    return_error(TSS2_ESYS_RC_BAD_VALUE, "Invalid symmetric mode (must be CFB)");
-                }
-                r = iesys_crypto_KDFa(
-                    &esys_context->crypto_backend, rsrc_session->authHash,
-                    &rsrc_session->sessionValue[0], rsrc_session->sizeSessionValue, "CFB",
-                    &rsrc_session->nonceCaller, &rsrc_session->nonceTPM,
-                    symDef->keyBits.aes + AES_BLOCK_SIZE_IN_BYTES * 8, NULL, &symKey[0], FALSE);
-                return_if_error(r, "while computing KDFa");
-
-                size_t aes_off = (symDef->keyBits.aes + 7) / 8;
-                r = iesys_crypto_aes_encrypt(&esys_context->crypto_backend, &symKey[0],
-                                             symDef->algorithm, symDef->keyBits.aes,
-                                             symDef->mode.aes, &encrypt_buffer[0], paramSize,
-                                             &symKey[aes_off]);
-                return_if_error(r, "AES encryption not possible");
-            } else if (symDef->algorithm == TPM2_ALG_SM4) {
-                /* SM4 encryption with key derived with KDFa */
-                if (symDef->mode.sm4 != TPM2_ALG_CFB) {
-                    return_error(TSS2_ESYS_RC_BAD_VALUE, "Invalid symmetric mode (must be CFB)");
-                }
-                r = iesys_crypto_KDFa(
-                    &esys_context->crypto_backend, rsrc_session->authHash,
-                    &rsrc_session->sessionValue[0], rsrc_session->sizeSessionValue, "CFB",
-                    &rsrc_session->nonceCaller, &rsrc_session->nonceTPM,
-                    symDef->keyBits.sm4 + SM4_BLOCK_SIZE_IN_BYTES * 8, NULL, &symKey[0], FALSE);
-                return_if_error(r, "while computing KDFa");
-
-                size_t sm4_off = (symDef->keyBits.sm4 + 7) / 8;
-                r = iesys_crypto_sm4_encrypt(&esys_context->crypto_backend, &symKey[0],
-                                             symDef->algorithm, symDef->keyBits.sm4,
-                                             symDef->mode.sm4, &encrypt_buffer[0], paramSize,
-                                             &symKey[sm4_off]);
-                return_if_error(r, "SM4 encryption not possible");
-            }
-            /* XOR obfuscation of parameter */
-            else if (symDef->algorithm == TPM2_ALG_XOR) {
-                r = iesys_xor_parameter_obfuscation(
-                    &esys_context->crypto_backend, rsrc_session->authHash,
-                    &rsrc_session->sessionValue[0], rsrc_session->sizeSessionValue,
-                    &rsrc_session->nonceCaller, &rsrc_session->nonceTPM, &encrypt_buffer[0],
-                    paramSize);
-                return_if_error(r, "XOR obfuscation not possible.");
-
-            } else {
-                return_error(TSS2_ESYS_RC_BAD_VALUE,
-                             "Invalid symmetric algorithm (should be XOR, AES, or SM4)");
-            }
-            r = Tss2_Sys_SetDecryptParam(esys_context->sys, paramSize, &encrypt_buffer[0]);
-            return_if_error(r, "Set encrypt parameter not possible");
+            r = iesys_encrypt_one_param(esys_context, rsrc_session);
+            return_if_error(r, "Parameter encryption not possible");
         }
     }
     return r;
@@ -727,7 +754,7 @@ iesys_decrypt_param(ESYS_CONTEXT *esys_context) {
     if (symDef->algorithm == TPM2_ALG_AES) {
         /* Parameter decryption with a symmetric AES key derived by KDFa */
         if (symDef->mode.aes != TPM2_ALG_CFB) {
-            return_error(TSS2_ESYS_RC_BAD_VALUE, "Invalid symmetric mode (must be CFB)");
+            goto_error(r, TSS2_ESYS_RC_BAD_VALUE, "Invalid symmetric mode (must be CFB)", cleanup);
         }
         LOGBLOB_DEBUG(&rsrc_session->sessionKey.buffer[0], rsrc_session->sessionKey.size,
                       "IESYS encrypt session key");
@@ -737,7 +764,7 @@ iesys_decrypt_param(ESYS_CONTEXT *esys_context) {
                               &rsrc_session->nonceTPM, &rsrc_session->nonceCaller,
                               symDef->keyBits.aes + AES_BLOCK_SIZE_IN_BYTES * 8, NULL, &symKey[0],
                               FALSE);
-        return_if_error(r, "KDFa error");
+        goto_if_error(r, "KDFa error", cleanup);
         LOGBLOB_DEBUG(&symKey[0], ((symDef->keyBits.aes + AES_BLOCK_SIZE_IN_BYTES * 8) + 7) / 8,
                       "IESYS encrypt KDFa key");
 
@@ -745,14 +772,14 @@ iesys_decrypt_param(ESYS_CONTEXT *esys_context) {
         r = iesys_crypto_aes_decrypt(&esys_context->crypto_backend, &symKey[0], symDef->algorithm,
                                      symDef->keyBits.aes, symDef->mode.aes, &plaintext[0], p2BSize,
                                      &symKey[aes_off]);
-        return_if_error(r, "Decryption error");
+        goto_if_error(r, "Decryption error", cleanup);
 
         r = Tss2_Sys_SetEncryptParam(esys_context->sys, p2BSize, &plaintext[0]);
-        return_if_error(r, "Setting plaintext");
+        goto_if_error(r, "Setting plaintext", cleanup);
     } else if (symDef->algorithm == TPM2_ALG_SM4) {
         /* Parameter decryption with a symmetric SM4 key derived by KDFa */
         if (symDef->mode.sm4 != TPM2_ALG_CFB) {
-            return_error(TSS2_ESYS_RC_BAD_VALUE, "Invalid symmetric mode (must be CFB)");
+            goto_error(r, TSS2_ESYS_RC_BAD_VALUE, "Invalid symmetric mode (must be CFB)", cleanup);
         }
         LOGBLOB_DEBUG(&rsrc_session->sessionKey.buffer[0], rsrc_session->sessionKey.size,
                       "IESYS encrypt session key");
@@ -762,7 +789,7 @@ iesys_decrypt_param(ESYS_CONTEXT *esys_context) {
                               &rsrc_session->nonceTPM, &rsrc_session->nonceCaller,
                               symDef->keyBits.sm4 + SM4_BLOCK_SIZE_IN_BYTES * 8, NULL, &symKey[0],
                               FALSE);
-        return_if_error(r, "KDFa error");
+        goto_if_error(r, "KDFa error", cleanup);
         LOGBLOB_DEBUG(&symKey[0], ((symDef->keyBits.sm4 + SM4_BLOCK_SIZE_IN_BYTES * 8) + 7) / 8,
                       "IESYS encrypt KDFa key");
 
@@ -770,25 +797,31 @@ iesys_decrypt_param(ESYS_CONTEXT *esys_context) {
         r = iesys_crypto_sm4_decrypt(&esys_context->crypto_backend, &symKey[0], symDef->algorithm,
                                      symDef->keyBits.sm4, symDef->mode.sm4, &plaintext[0], p2BSize,
                                      &symKey[sm4_off]);
-        return_if_error(r, "Decryption error");
+        goto_if_error(r, "Decryption error", cleanup);
 
         r = Tss2_Sys_SetEncryptParam(esys_context->sys, p2BSize, &plaintext[0]);
-        return_if_error(r, "Setting plaintext");
+        goto_if_error(r, "Setting plaintext", cleanup);
     } else if (symDef->algorithm == TPM2_ALG_XOR) {
         /* Parameter decryption with XOR obfuscation */
         r = iesys_xor_parameter_obfuscation(&esys_context->crypto_backend, rsrc_session->authHash,
                                             &rsrc_session->sessionValue[0],
                                             rsrc_session->sizeSessionValue, &rsrc_session->nonceTPM,
                                             &rsrc_session->nonceCaller, &plaintext[0], p2BSize);
-        return_if_error(r, "XOR obfuscation not possible.");
+        goto_if_error(r, "XOR obfuscation not possible.", cleanup);
 
         r = Tss2_Sys_SetEncryptParam(esys_context->sys, p2BSize, &plaintext[0]);
-        return_if_error(r, "Setting plaintext");
+        goto_if_error(r, "Setting plaintext", cleanup);
     } else {
-        return_error(TSS2_ESYS_RC_BAD_VALUE,
-                     "Invalid symmetric algorithm (should be XOR, AES, or SM4)");
+        goto_error(r, TSS2_ESYS_RC_BAD_VALUE,
+                   "Invalid symmetric algorithm (should be XOR, AES, or SM4)", cleanup);
     }
-    return TSS2_RC_SUCCESS;
+
+cleanup:
+    /* The plaintext now lives in the command buffer, so neither it nor the
+       derived key may remain on the stack. */
+    secure_mem_zero(&plaintext[0], sizeof(plaintext));
+    secure_mem_zero(&symKey[0], key_len);
+    return r;
 }
 
 /** Computation of the command response(cp) hash.
