@@ -249,8 +249,6 @@ Esys_NV_UndefineSpaceSpecial_Async(ESYS_CONTEXT *esysContext,
  */
 TSS2_RC
 Esys_NV_UndefineSpaceSpecial_Finish(ESYS_CONTEXT *esysContext) {
-    ESYS_TR      nvIndex;
-    RSRC_NODE_T *nvIndexNode;
     RSRC_NODE_T *session;
     TSS2_RC      r;
     LOG_TRACE("context=%p", esysContext);
@@ -309,17 +307,21 @@ Esys_NV_UndefineSpaceSpecial_Finish(ESYS_CONTEXT *esysContext) {
     }
     /*
      * Session value has to be updated before checking the response to ensure
-     * correct computation of HMAC. The size of the session value is
-     * decreased because the auth value is not used for the response HMAC.
+     * correct computation of HMAC. The auth value of the NV index is not part
+     * of the HMAC key of the response because the index does not exist
+     * anymore, so the HMAC key is the session key alone. The previous
+     * subtraction of the auth value truncated or underflowed the size for
+     * bound sessions and for policy sessions without PolicyAuthValue, where
+     * the auth value was never added to the HMAC key. Password sessions have
+     * no response HMAC and no resource object.
      */
-    nvIndex = esysContext->in.NV.nvIndex;
-    r = esys_GetResourceObject(esysContext, nvIndex, &nvIndexNode);
-    return_if_error(r, "get resource");
+    if (esysContext->session_type[0] != ESYS_TR_PASSWORD) {
+        r = esys_GetResourceObject(esysContext, esysContext->session_type[0], &session);
+        return_if_error(r, "get resource");
 
-    r = esys_GetResourceObject(esysContext, esysContext->session_type[0], &session);
-    return_if_error(r, "get resource");
-
-    session->rsrc.misc.rsrc_session.sizeHmacValue -= nvIndexNode->auth.size;
+        session->rsrc.misc.rsrc_session.sizeHmacValue
+            = session->rsrc.misc.rsrc_session.sessionKey.size;
+    }
 
     /* The ESYS_TR object (nvIndex) has to be invalidated */
     r = Esys_TR_Close(esysContext, &esysContext->in.NV.nvIndex);
