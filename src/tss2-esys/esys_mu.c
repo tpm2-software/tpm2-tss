@@ -12,6 +12,7 @@
 #include <inttypes.h> // for uint8_t, PRIx32, PRIu32
 #include <string.h>   // for NULL, size_t, memset, memcpy
 
+#include "esys_iutil.h" // for iesys_check_sym_key_bits
 #include "esys_mu.h"
 #include "tss2_mu.h"         // for Tss2_MU_UINT32_Marshal, Tss2_MU_UINT32_...
 #include "tss2_tpm2_types.h" // for TPM2_HANDLE, TPM2_SE, TPMA_SESSION, TPM...
@@ -430,6 +431,13 @@ iesys_MU_IESYS_SESSION_Unmarshal(const uint8_t *buffer,
                                          (dst == NULL) ? NULL : &dst->symmetric);
     return_if_error(ret, "Error unmarshaling subfield symmetric");
 
+    /* The key size determines how much KDFa writes into the parameter key
+       buffer, so it is validated here and not only when the session is used. */
+    if (dst != NULL) {
+        ret = iesys_check_sym_key_bits(&dst->symmetric);
+        return_if_error(ret, "Invalid key size in subfield symmetric");
+    }
+
     TPMI_ALG_HASH out_authHash;
     ret = Tss2_MU_TPMI_ALG_HASH_Unmarshal(buffer, size, &offset_loc,
                                           (dst == NULL) ? &out_authHash : &dst->authHash);
@@ -493,6 +501,10 @@ iesys_MU_IESYS_SESSION_Unmarshal(const uint8_t *buffer,
     ret = Tss2_MU_UINT16_Unmarshal(buffer, size, &offset_loc,
                                    (dst == NULL) ? &out_sizeHmacValue : &dst->sizeHmacValue);
     return_if_error(ret, "Error unmarshaling subfield sizeHmacValue");
+
+    if (((dst == NULL) ? out_sizeHmacValue : dst->sizeHmacValue) > sizeof(dst->sessionValue)) {
+        return_error(TSS2_ESYS_RC_BAD_SIZE, "sizeHmacValue exceeds sizeof(sessionValue)");
+    }
 
     if (offset != NULL)
         *offset = offset_loc;
