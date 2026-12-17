@@ -100,7 +100,13 @@ Esys_TR_Deserialize(ESYS_CONTEXT  *esys_context,
     return_if_error(r, "Get resource object");
 
     r = iesys_MU_IESYS_RESOURCE_Unmarshal(buffer, buffer_size, &offset, &esys_object->rsrc);
-    return_if_error(r, "Unmarshal resource object");
+    if (r != TSS2_RC_SUCCESS) {
+        /* The resource object is already in the list of the context but holds
+           no usable data, so it is removed again and the handle is reset. */
+        LOG_ERROR("Unmarshal resource object: 0x%" PRIx32, r);
+        Esys_TR_Close(esys_context, esys_handle);
+        return r;
+    }
 
     return TSS2_RC_SUCCESS;
 }
