@@ -10,14 +10,15 @@
 #include <stdint.h> // for int32_t
 #include <stdlib.h> // for NULL, free, calloc, rand, size_t
 
-#include "esys_crypto.h"  // for iesys_initialize_crypto_backend
-#include "esys_int.h"     // for ESYS_CONTEXT, _ESYS_ASSERT_NON_NULL
-#include "esys_iutil.h"   // for iesys_DeleteAllResourceObjects, ESYS_TR_MI...
-#include "tss2_common.h"  // for TSS2_RC, TSS2_RC_SUCCESS, TSS2_ESYS_RC_BAD...
-#include "tss2_esys.h"    // for ESYS_CONTEXT, ESYS_CRYPTO_CALLBACKS, ESYS_TR
-#include "tss2_sys.h"     // for Tss2_Sys_GetTctiContext, Tss2_Sys_Finalize
-#include "tss2_tcti.h"    // for TSS2_TCTI_CONTEXT, TSS2_TCTI_POLL_HANDLE
-#include "tss2_tctildr.h" // for Tss2_TctiLdr_Finalize, Tss2_TctiLdr_Initia...
+#include "esys_crypto.h"   // for iesys_initialize_crypto_backend
+#include "esys_int.h"      // for ESYS_CONTEXT, _ESYS_ASSERT_NON_NULL
+#include "esys_iutil.h"    // for iesys_DeleteAllResourceObjects, ESYS_TR_MI...
+#include "tss2_common.h"   // for TSS2_RC, TSS2_RC_SUCCESS, TSS2_ESYS_RC_BAD...
+#include "tss2_esys.h"     // for ESYS_CONTEXT, ESYS_CRYPTO_CALLBACKS, ESYS_TR
+#include "tss2_sys.h"      // for Tss2_Sys_GetTctiContext, Tss2_Sys_Finalize
+#include "tss2_tcti.h"     // for TSS2_TCTI_CONTEXT, TSS2_TCTI_POLL_HANDLE
+#include "tss2_tctildr.h"  // for Tss2_TctiLdr_Finalize, Tss2_TctiLdr_Initia...
+#include "util/aux_util.h" // for secure_mem_zero
 
 #define LOGMODULE esys
 #include "util/log.h" // for LOG_ERROR, goto_if_error, return_if_error
@@ -100,6 +101,7 @@ cleanup_return:
     /* No need to finalize (*esys_context)->sys only free since
        it is the last goto in this function. */
     free((*esys_context)->sys);
+    secure_mem_zero(*esys_context, sizeof(**esys_context));
     free(*esys_context);
     *esys_context = NULL;
     return r;
@@ -147,6 +149,7 @@ Esys_Finalize(ESYS_CONTEXT **esys_context) {
     }
 
     /* Free esys_context */
+    secure_mem_zero(*esys_context, sizeof(**esys_context));
     free(*esys_context);
     *esys_context = NULL;
 }
