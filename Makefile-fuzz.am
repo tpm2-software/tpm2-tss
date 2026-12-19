@@ -51,5 +51,12 @@ test_fuzz_tcti_spi_helper_fuzz_test_CFLAGS         = $(FUZZ_CFLAGS) $(FUZZ_CFLAG
 test_fuzz_tcti_spi_helper_fuzz_test_LDADD          = $(FUZZLDADD)
 nodist_test_fuzz_tcti_spi_helper_fuzz_test_SOURCES = test/fuzz/tcti-spi-helper-fuzz-test.c
 
+if POLICY
+noinst_PROGRAMS += test/fuzz/tss2-policy-json-fuzz-test
+test_fuzz_tss2_policy_json_fuzz_test_CFLAGS         = $(FUZZ_CFLAGS) $(AM_CFLAGS)
+test_fuzz_tss2_policy_json_fuzz_test_LDADD          = $(libtss2_policy) $(FUZZLDADD)
+nodist_test_fuzz_tss2_policy_json_fuzz_test_SOURCES = test/fuzz/tss2-policy-json-fuzz-test.c
+endif # POLICY
+
 include Makefile-fuzz-generated.am
 endif # ENABLE_FUZZING

@@ -308,10 +308,11 @@ static TSS2_RC
 get_boolean_from_json(json_object *jso, TPMI_YES_NO *value) {
     TSS2_RC r = ifapi_json_TPMI_YES_NO_deserialize(jso, value);
     if (r != TSS2_RC_SUCCESS) {
+        /* The token is NULL for a JSON null. */
         const char *token = json_object_get_string(jso);
-        if (strcasecmp(token, "set") == 0 || strcasecmp(token, "on") == 0) {
+        if (token && (strcasecmp(token, "set") == 0 || strcasecmp(token, "on") == 0)) {
             *value = 1;
-        } else if (strcasecmp(token, "off") == 0) {
+        } else if (token && strcasecmp(token, "off") == 0) {
             *value = 0;
         } else {
             return_error(TSS2_FAPI_RC_BAD_VALUE, "No boolean value");

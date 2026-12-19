@@ -258,12 +258,40 @@ test_policy_instantiate(void **state) {
     } /* end for each policy file */
 } /* end of cmocka test */
 
+/*
+ * A policy that fails to deserialize must be rejected without crashing in the
+ * cleanup of the partially deserialized policy.
+ */
+static void
+test_policy_init_partial(void **state) {
+    UNUSED(state);
+
+    const char *policies[] = {
+        /* POLICYOR element without its "branches" field */
+        "{\"description\":\"d\",\"policy\":[{\"type\":\"POLICYOR\"}]}",
+        /* policy authorization without its "type" field */
+        "{\"description\":\"d\",\"policyAuthorizations\":[{}],\"policy\":[]}",
+        /* JSON null where a boolean attribute is expected */
+        "{\"description\":\"d\",\"policy\":[{\"type\":\"POLICYAUTHORIZENV\","
+        "\"nvPublic\":{\"nvIndex\":3,\"nameAlg\":\"SHA256\","
+        "\"attributes\":{\"ppwrite\":null},\"authPolicy\":\"\"}}]}",
+    };
+
+    for (size_t i = 0; i < ARRAY_LEN(policies); i++) {
+        TSS2_POLICY_CTX *ctx = NULL;
+        TSS2_RC          rc = Tss2_PolicyInit(policies[i], TPM2_ALG_SHA256, &ctx);
+        assert_int_not_equal(rc, TSS2_RC_SUCCESS);
+        assert_null(ctx);
+    }
+}
+
 int
 main(int argc, char *argv[]) {
     UNUSED(argc);
     UNUSED(argv);
 
-    const struct CMUnitTest tests[] = { cmocka_unit_test(test_policy_instantiate) };
+    const struct CMUnitTest tests[]
+        = { cmocka_unit_test(test_policy_instantiate), cmocka_unit_test(test_policy_init_partial) };
 
     return cmocka_run_group_tests(tests, NULL, NULL);
 }
