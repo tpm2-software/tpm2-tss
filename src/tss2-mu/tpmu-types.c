@@ -81,6 +81,21 @@ marshal_hash_sha384(BYTE const *src, uint8_t buffer[], size_t buffer_size, size_
 }
 
 static TSS2_RC
+marshal_hash_sha3_256(BYTE const *src, uint8_t buffer[], size_t buffer_size, size_t *offset) {
+    return marshal_tab(src, buffer, buffer_size, offset, TPM2_SHA3_256_DIGEST_SIZE);
+}
+
+static TSS2_RC
+marshal_hash_sha3_384(BYTE const *src, uint8_t buffer[], size_t buffer_size, size_t *offset) {
+    return marshal_tab(src, buffer, buffer_size, offset, TPM2_SHA3_384_DIGEST_SIZE);
+}
+
+static TSS2_RC
+marshal_hash_sha3_512(BYTE const *src, uint8_t buffer[], size_t buffer_size, size_t *offset) {
+    return marshal_tab(src, buffer, buffer_size, offset, TPM2_SHA3_512_DIGEST_SIZE);
+}
+
+static TSS2_RC
 marshal_hash_sha512(BYTE const *src, uint8_t buffer[], size_t buffer_size, size_t *offset) {
     return marshal_tab(src, buffer, buffer_size, offset, TPM2_SHA512_DIGEST_SIZE);
 }
@@ -169,6 +184,21 @@ unmarshal_hash_sha256(uint8_t const buffer[], size_t buffer_size, size_t *offset
 static TSS2_RC
 unmarshal_hash_sha384(uint8_t const buffer[], size_t buffer_size, size_t *offset, BYTE *dest) {
     return unmarshal_tab(buffer, buffer_size, offset, dest, TPM2_SHA384_DIGEST_SIZE);
+}
+
+static TSS2_RC
+unmarshal_hash_sha3_256(uint8_t const buffer[], size_t buffer_size, size_t *offset, BYTE *dest) {
+    return unmarshal_tab(buffer, buffer_size, offset, dest, TPM2_SHA3_256_DIGEST_SIZE);
+}
+
+static TSS2_RC
+unmarshal_hash_sha3_384(uint8_t const buffer[], size_t buffer_size, size_t *offset, BYTE *dest) {
+    return unmarshal_tab(buffer, buffer_size, offset, dest, TPM2_SHA3_384_DIGEST_SIZE);
+}
+
+static TSS2_RC
+unmarshal_hash_sha3_512(uint8_t const buffer[], size_t buffer_size, size_t *offset, BYTE *dest) {
+    return unmarshal_tab(buffer, buffer_size, offset, dest, TPM2_SHA3_512_DIGEST_SIZE);
 }
 
 static TSS2_RC
@@ -442,6 +472,18 @@ TPMU_MARSHAL2(TPMU_HA,
               ADDR,
               sha512[0],
               marshal_hash_sha512,
+              TPM2_ALG_SHA3_256,
+              ADDR,
+              sha3_256[0],
+              marshal_hash_sha3_256,
+              TPM2_ALG_SHA3_384,
+              ADDR,
+              sha3_384[0],
+              marshal_hash_sha3_384,
+              TPM2_ALG_SHA3_512,
+              ADDR,
+              sha3_512[0],
+              marshal_hash_sha3_512,
               TPM2_ALG_SM3_256,
               ADDR,
               sm3_256[0],
@@ -459,6 +501,15 @@ TPMU_UNMARSHAL2(TPMU_HA,
                 TPM2_ALG_SHA512,
                 sha512[0],
                 unmarshal_hash_sha512,
+                TPM2_ALG_SHA3_256,
+                sha3_256[0],
+                unmarshal_hash_sha3_256,
+                TPM2_ALG_SHA3_384,
+                sha3_384[0],
+                unmarshal_hash_sha3_384,
+                TPM2_ALG_SHA3_512,
+                sha3_512[0],
+                unmarshal_hash_sha3_512,
                 TPM2_ALG_SM3_256,
                 sm3_256[0],
                 unmarshal_sm3_256)
