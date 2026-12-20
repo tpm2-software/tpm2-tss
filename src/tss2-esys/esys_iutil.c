@@ -433,6 +433,38 @@ iesys_compute_encrypted_salt(ESYS_CONTEXT           *esys_context,
     return r;
 }
 
+/** Check the symmetric key size of a session before a key is derived for it.
+ *
+ * The stack buffers holding the parameter keys in iesys_encrypt_param and
+ * iesys_decrypt_param are sized for TPM2_MAX_SYM_KEY_BYTES plus one block, and
+ * KDFa fills them with the key size plus one block. A session restored with
+ * Esys_TR_Deserialize can carry any key size, so a value above the TPM maximum
+ * is rejected before the derivation writes past these buffers.
+ *
+ * @param[in] symDef The symmetric definition of the session.
+ * @retval TSS2_RC_SUCCESS if the key size is within the supported range or
+ *         the algorithm does not use a key size for parameter encryption.
+ * @retval TSS2_ESYS_RC_BAD_VALUE if the key size exceeds IESYS_MAX_SYM_KEY_BITS.
+ */
+TSS2_RC
+iesys_check_sym_key_bits(const TPMT_SYM_DEF *symDef) {
+    switch (symDef->algorithm) {
+    case TPM2_ALG_AES:
+        if (symDef->keyBits.aes > IESYS_MAX_SYM_KEY_BITS) {
+            return_error(TSS2_ESYS_RC_BAD_VALUE, "AES key size exceeds the TPM maximum");
+        }
+        break;
+    case TPM2_ALG_SM4:
+        if (symDef->keyBits.sm4 > IESYS_MAX_SYM_KEY_BITS) {
+            return_error(TSS2_ESYS_RC_BAD_VALUE, "SM4 key size exceeds the TPM maximum");
+        }
+        break;
+    default:
+        break;
+    }
+    return TSS2_RC_SUCCESS;
+}
+
 /** Generate caller nonces for all sessions.
  *
  * For every uses session stored in context random nonce is computed.
@@ -573,6 +605,8 @@ iesys_encrypt_param(ESYS_CONTEXT *esys_context, TPM2B_NONCE **decryptNonce, int 
             size_t hlen;
             r = iesys_crypto_hash_get_digest_size(rsrc_session->authHash, &hlen);
             return_if_error(r, "get digest size");
+            r = iesys_check_sym_key_bits(symDef);
+            return_if_error(r, "Invalid symmetric key size for parameter encryption");
             size_t key_len = TPM2_MAX_SYM_KEY_BYTES + TPM2_MAX_SYM_BLOCK_SIZE;
             if (key_len % hlen > 0)
                 key_len = key_len + hlen - (key_len % hlen);
@@ -677,6 +711,8 @@ iesys_decrypt_param(ESYS_CONTEXT *esys_context) {
 
     r = iesys_crypto_hash_get_digest_size(rsrc_session->authHash, &hlen);
     return_if_error(r, "Error");
+    r = iesys_check_sym_key_bits(symDef);
+    return_if_error(r, "Invalid symmetric key size for parameter decryption");
     if (key_len % hlen > 0)
         key_len = key_len + hlen - (key_len % hlen);
 
