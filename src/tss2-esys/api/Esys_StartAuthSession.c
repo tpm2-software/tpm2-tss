@@ -420,17 +420,11 @@ Esys_StartAuthSession_Finish(ESYS_CONTEXT *esysContext, ESYS_TR *sessionHandle) 
         if (tpmKeyNode != NULL) {
             r = iesys_crypto_hash_get_digest_size(
                 tpmKeyNode->rsrc.misc.rsrc_key_pub.publicArea.nameAlg, &keyHash_size);
-            if (r != TSS2_RC_SUCCESS) {
-                LOG_ERROR("Error: initialize auth session (0x%08" PRIx32 ").", r);
-                return r;
-            }
+            goto_if_error(r, "Error: initialize auth session", error_cleanup);
         }
         r = iesys_crypto_hash_get_digest_size(esysContext->in.StartAuthSession.authHash,
                                               &authHash_size);
-        if (r != TSS2_RC_SUCCESS) {
-            LOG_ERROR("Error: initialize auth session (0x%08" PRIx32 ").", r);
-            return r;
-        }
+        goto_if_error(r, "Error: initialize auth session", error_cleanup);
         /* compute session key except for an unbound session */
         if (!(bind == ESYS_TR_RH_NULL && tpmKey == ESYS_TR_NONE)) {
             size_t secret_size = 0;
@@ -443,10 +437,7 @@ Esys_StartAuthSession_Finish(ESYS_CONTEXT *esysContext, ESYS_TR *sessionHandle) 
              * hence a malloc is called with size 1 if secret_size is zero.
              */
             uint8_t *secret = malloc(secret_size ? secret_size : 1);
-            if (secret == NULL) {
-                LOG_ERROR("Out of memory.");
-                return TSS2_ESYS_RC_MEMORY;
-            }
+            goto_if_null(secret, "Out of memory.", TSS2_ESYS_RC_MEMORY, error_cleanup);
             if (bind != ESYS_TR_NONE && bindNode != NULL && bindNode->auth.size > 0)
                 memcpy(&secret[0], &bindNode->auth.buffer[0], bindNode->auth.size);
             if (tpmKey != ESYS_TR_NONE)
@@ -464,7 +455,7 @@ Esys_StartAuthSession_Finish(ESYS_CONTEXT *esysContext, ESYS_TR *sessionHandle) 
                 &sessionHandleNode->rsrc.misc.rsrc_session.sessionKey.buffer[0], FALSE);
             secure_mem_zero(secret, secret_size);
             free(secret);
-            return_if_error(r, "Error in KDFa computation.");
+            goto_if_error(r, "Error in KDFa computation.", error_cleanup);
 
             sessionHandleNode->rsrc.misc.rsrc_session.sessionKey.size = authHash_size;
             LOGBLOB_DEBUG(&sessionHandleNode->rsrc.misc.rsrc_session.sessionKey.buffer[0],
@@ -485,6 +476,8 @@ Esys_StartAuthSession_Finish(ESYS_CONTEXT *esysContext, ESYS_TR *sessionHandle) 
     return TSS2_RC_SUCCESS;
 
 error_cleanup:
+    /* The salt is not needed anymore when the session could not be set up. */
+    secure_mem_zero(&esysContext->salt, sizeof(esysContext->salt));
     if (sessionHandleNode->rsrc.handle != ESYS_TR_NONE) {
         r = Esys_FlushContext(esysContext, sessionHandleNode->rsrc.handle);
         if (r != TSS2_RC_SUCCESS)

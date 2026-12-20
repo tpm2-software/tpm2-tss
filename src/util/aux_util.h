@@ -41,8 +41,12 @@ extern "C" {
     } while (0)
 #elif defined(_WIN32)
 #define secure_mem_zero(buf, size)                                                                 \
-    if ((buf) && (size))                                                                           \
-    SecureZeroMemory((buf), (size))
+    do {                                                                                           \
+        void  *zero_buf_ = (buf);                                                                  \
+        size_t zero_len_ = (size);                                                                 \
+        if (zero_buf_ != NULL && zero_len_ > 0)                                                    \
+            SecureZeroMemory(zero_buf_, zero_len_);                                                \
+    } while (0)
 #else
 #define secure_mem_zero(buf, size)                                                                 \
     do {                                                                                           \

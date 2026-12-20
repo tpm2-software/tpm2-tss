@@ -691,7 +691,7 @@ iesys_xor_parameter_obfuscation(ESYS_CRYPTO_CALLBACKS *crypto_cb,
     while (rest_size > 0) {
         r = iesys_crypto_KDFa(crypto_cb, hash_alg, key, key_size, "XOR", contextU, contextV,
                               data_size_bits, &counter, kdfa_result, TRUE);
-        return_if_error(r, "iesys_crypto_KDFa failed");
+        goto_if_error(r, "iesys_crypto_KDFa failed", cleanup);
         /* XOR next data sub block with KDFa result  */
         kdfa_byte_ptr = kdfa_result;
         LOGBLOB_TRACE(data_start, data_size, "Parameter data before XOR");
@@ -700,9 +700,12 @@ iesys_xor_parameter_obfuscation(ESYS_CRYPTO_CALLBACKS *crypto_cb,
         LOGBLOB_TRACE(data_start, data_size, "Parameter data after XOR");
         rest_size = rest_size < digest_size ? 0 : rest_size - digest_size;
     }
-    /* The keystream must not outlive the parameter it was derived for. */
+
+cleanup:
+    /* The keystream must not outlive the parameter it was derived for, also
+       when the derivation failed half way. */
     secure_mem_zero(&kdfa_result[0], sizeof(kdfa_result));
-    return TSS2_RC_SUCCESS;
+    return r;
 }
 
 #define TEST_AND_SET_CALLBACK(crypto_cb, callbacks, fn)                                            \
