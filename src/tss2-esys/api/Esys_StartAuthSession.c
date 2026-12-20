@@ -350,7 +350,9 @@ Esys_StartAuthSession_Finish(ESYS_CONTEXT *esysContext, ESYS_TR *sessionHandle) 
     if (base_rc(r) == TSS2_BASE_RC_TRY_AGAIN) {
         LOG_DEBUG("A layer below returned TRY_AGAIN: %" PRIx32, r);
         esysContext->state = ESYS_STATE_SENT;
-        goto error_cleanup;
+        /* The command is still pending, the salt is needed when this function
+           is called again. */
+        goto retry_cleanup;
     }
     /* This block handle the resubmission of TPM commands given a certain set of
      * TPM response codes. */
@@ -373,7 +375,8 @@ Esys_StartAuthSession_Finish(ESYS_CONTEXT *esysContext, ESYS_TR *sessionHandle) 
         }
         r = TSS2_ESYS_RC_TRY_AGAIN;
         LOG_DEBUG("Resubmission initiated and returning RC_TRY_AGAIN.");
-        goto error_cleanup;
+        /* The command was sent again and is still pending. */
+        goto retry_cleanup;
     }
     /* The following is the "regular error" handling. */
     if (iesys_tpm_error(r)) {
@@ -475,13 +478,19 @@ Esys_StartAuthSession_Finish(ESYS_CONTEXT *esysContext, ESYS_TR *sessionHandle) 
 
     return TSS2_RC_SUCCESS;
 
+retry_cleanup:
+    /* Only the provisional resource object is released here, the session was
+       not created on the TPM yet. */
+    Esys_TR_Close(esysContext, sessionHandle);
+    return r;
+
 error_cleanup:
     /* The salt is not needed anymore when the session could not be set up. */
     secure_mem_zero(&esysContext->salt, sizeof(esysContext->salt));
     if (sessionHandleNode->rsrc.handle != ESYS_TR_NONE) {
-        r = Esys_FlushContext(esysContext, sessionHandleNode->rsrc.handle);
-        if (r != TSS2_RC_SUCCESS)
-            LOG_ERROR("FlushContext failed.");
+        TSS2_RC rc_flush = Esys_FlushContext(esysContext, sessionHandleNode->rsrc.handle);
+        if (rc_flush != TSS2_RC_SUCCESS)
+            LOG_ERROR("FlushContext failed: 0x%" PRIx32, rc_flush);
     }
     Esys_TR_Close(esysContext, sessionHandle);
 
