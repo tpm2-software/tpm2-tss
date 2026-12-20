@@ -14,6 +14,7 @@
 
 #include "../helper/cmocka_all.h" // for assert_int_equal, assert_non_null, assert_nu...
 #include "esys_int.h"             // for RSRC_NODE_T, ESYS_CONTEXT
+#include "esys_mu.h"              // for iesys_MU_IESYS_RESOURCE_Unmarshal
 #include "esys_types.h"           // for IESYS_SESSION, IESYSC_SESSION_RSRC, NO_DECRYP...
 #include "tss2-esys/esys_iutil.h" // for esys_CreateResourceObject
 #include "tss2_common.h"          // for TSS2_RC, TSS2_RC_SUCCESS, TSS2_ESYS_RC_BAD_VALUE
@@ -292,6 +293,33 @@ test_deserialize_accepts_valid_key_bits(void **state) {
     assert_int_equal(r, TSS2_RC_SUCCESS);
 }
 
+/* The size probe pass of the unmarshaller (dst == NULL) rejects the oversized
+ * key size as well, so a malformed blob never gets a size to allocate for. */
+static void
+test_size_probe_rejects_oversized_key_bits(void **state) {
+    test_ctx_t   *ctx = (test_ctx_t *)*state;
+    IESYS_SESSION session;
+    uint8_t       blob[512];
+    size_t        blob_size = 0;
+    size_t        offset = 0;
+    TSS2_RC       r;
+
+    UNUSED(ctx);
+    init_session(&session, OVERSIZED_KEY_BITS);
+    r = marshal_session_resource(&session, SESSION_HANDLE, blob, sizeof(blob), &blob_size);
+    assert_int_equal(r, TSS2_RC_SUCCESS);
+    r = iesys_MU_IESYS_RESOURCE_Unmarshal(blob, blob_size, &offset, NULL);
+    assert_int_equal(r, TSS2_ESYS_RC_BAD_VALUE);
+
+    /* A valid session passes the size probe. */
+    init_session(&session, VALID_KEY_BITS);
+    r = marshal_session_resource(&session, SESSION_HANDLE, blob, sizeof(blob), &blob_size);
+    assert_int_equal(r, TSS2_RC_SUCCESS);
+    offset = 0;
+    r = iesys_MU_IESYS_RESOURCE_Unmarshal(blob, blob_size, &offset, NULL);
+    assert_int_equal(r, TSS2_RC_SUCCESS);
+}
+
 /* Whatever put a session with an oversized key size into the context, the
  * parameter encryption must refuse to derive a key for it. */
 static void
@@ -319,6 +347,8 @@ main(int argc, char *argv[]) {
                                         teardown),
         cmocka_unit_test_setup_teardown(test_deserialize_accepts_valid_key_bits, setup, teardown),
         cmocka_unit_test_setup_teardown(test_encrypt_param_rejects_oversized_key_bits, setup,
+                                        teardown),
+        cmocka_unit_test_setup_teardown(test_size_probe_rejects_oversized_key_bits, setup,
                                         teardown),
     };
     return cmocka_run_group_tests(tests, NULL, NULL);

@@ -427,16 +427,15 @@ iesys_MU_IESYS_SESSION_Unmarshal(const uint8_t *buffer,
                                        (dst == NULL) ? NULL : &dst->salt);
     return_if_error(ret, "Error unmarshaling subfield salt");
 
+    TPMT_SYM_DEF out_symmetric = { 0 };
     ret = Tss2_MU_TPMT_SYM_DEF_Unmarshal(buffer, size, &offset_loc,
-                                         (dst == NULL) ? NULL : &dst->symmetric);
+                                         (dst == NULL) ? &out_symmetric : &dst->symmetric);
     return_if_error(ret, "Error unmarshaling subfield symmetric");
 
     /* The key size determines how much KDFa writes into the parameter key
        buffer, so it is validated here and not only when the session is used. */
-    if (dst != NULL) {
-        ret = iesys_check_sym_key_bits(&dst->symmetric);
-        return_if_error(ret, "Invalid key size in subfield symmetric");
-    }
+    ret = iesys_check_sym_key_bits((dst == NULL) ? &out_symmetric : &dst->symmetric);
+    return_if_error(ret, "Invalid key size in subfield symmetric");
 
     TPMI_ALG_HASH out_authHash;
     ret = Tss2_MU_TPMI_ALG_HASH_Unmarshal(buffer, size, &offset_loc,

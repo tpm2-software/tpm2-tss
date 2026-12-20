@@ -64,8 +64,10 @@ TSS2_RC iesys_compute_encrypted_salt(ESYS_CONTEXT           *esysContext,
 
 TSS2_RC iesys_gen_caller_nonces(ESYS_CONTEXT *esysContext);
 
-/* Largest key size of a symmetric block cipher supported by the TPM. The
- * buffers for the parameter keys are sized for this plus one block. */
+/* Largest symmetric key size the parameter key buffers in esys_iutil.c are
+ * sized for (TPM2_MAX_SYM_KEY_BYTES plus one block). The key sizes a TPM
+ * accepts depend on the algorithm and on the implementation, this bound only
+ * protects the ESYS buffers. */
 #define IESYS_MAX_SYM_KEY_BITS (TPM2_MAX_SYM_KEY_BYTES * 8)
 
 TSS2_RC iesys_check_sym_key_bits(const TPMT_SYM_DEF *symDef);

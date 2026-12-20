@@ -865,6 +865,7 @@ test_unit_esys_tr_deserialize_LDFLAGS = $(TESTS_LDFLAGS) $(TSS2_ESYS_LDFLAGS_CRY
 test_unit_esys_tr_deserialize_SOURCES = test/unit/esys-tr-deserialize.c \
                                          test/unit/esys-dummy-defs.h \
                                          src/tss2-esys/esys_iutil.c \
+                                         src/tss2-esys/esys_mu.c \
                                          src/tss2-esys/esys_crypto.c \
                                          $(TSS2_ESYS_SRC_CRYPTO) \
                                          test/helper/cmocka_all.h
