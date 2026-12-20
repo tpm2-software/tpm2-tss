@@ -159,7 +159,8 @@ TESTS_UNIT += \
     test/unit/esys-ac-send \
     test/unit/esys-policy-ac-sendselect \
     test/unit/esys-nulltcti \
-    test/unit/esys-crypto
+    test/unit/esys-crypto \
+    test/unit/esys-nv-undefine-hmac
 if VENDOR
 TESTS_UNIT += test/unit/esys-vendor
 endif # VENDOR
@@ -857,6 +858,16 @@ test_unit_esys_nulltcti_SOURCES = test/unit/esys-nulltcti.c \
                                   src/tss2-esys/esys_crypto.c \
                                   $(TSS2_ESYS_SRC_CRYPTO) \
                                   test/helper/cmocka_all.h
+
+test_unit_esys_nv_undefine_hmac_CFLAGS = $(CMOCKA_CFLAGS) $(TESTS_CFLAGS) $(TSS2_ESYS_CFLAGS_CRYPTO)
+test_unit_esys_nv_undefine_hmac_LDADD = $(CMOCKA_LIBS)  $(TESTS_LDADD)
+test_unit_esys_nv_undefine_hmac_LDFLAGS = $(TESTS_LDFLAGS) $(TSS2_ESYS_LDFLAGS_CRYPTO)
+test_unit_esys_nv_undefine_hmac_SOURCES = test/unit/esys-nv-undefine-hmac.c \
+                                          test/unit/esys-dummy-defs.h \
+                                          src/tss2-esys/esys_iutil.c \
+                                          src/tss2-esys/esys_crypto.c \
+                                          $(TSS2_ESYS_SRC_CRYPTO) \
+                                          test/helper/cmocka_all.h
 
 test_unit_esys_crypto_CFLAGS = $(CMOCKA_CFLAGS) $(TESTS_CFLAGS) $(TSS2_ESYS_CFLAGS_CRYPTO)
 test_unit_esys_crypto_LDADD = $(CMOCKA_LIBS)  $(TESTS_LDADD) $(LIBADD_DL)
