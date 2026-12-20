@@ -1076,7 +1076,8 @@ cleanup:
     /* Note: free of eph_pub_key already done by free of eph_ec_key */
 #else
     OSSL_FREE(libctx, OSSL_LIB_CTX);
-    OSSL_FREE(eph_priv_key, BN);
+    /* The ephemeral private scalar is key material, BN_free would not clear it. */
+    BN_clear_free(eph_priv_key);
 #endif
     OSSL_FREE(bn_x, BN);
     OSSL_FREE(bn_y, BN);
