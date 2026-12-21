@@ -10,7 +10,8 @@
 #include "config.h" // IWYU pragma: keep
 #endif
 
-#include <json.h>   // for json_object_object_add, json_object_put
+#include <json.h> // for json_object_object_add, json_object_put
+#include <openssl/evp.h>
 #include <stdint.h> // for uint8_t
 #include <stdio.h>  // for NULL, size_t, sprintf
 #include <stdlib.h> // for EXIT_FAILURE, EXIT_SUCCESS
@@ -52,6 +53,59 @@ auth_callback(char const *objectPath, char const *description, const char **auth
 
     *auth = PASSWORD;
     return TSS2_RC_SUCCESS;
+}
+
+/* Map the digest size in bytes to an OpenSSL hash algorithm.
+ * Returns NULL for unsupported sizes. */
+static const EVP_MD *
+md_from_digest_size(size_t digest_size) {
+    switch (digest_size) {
+    case TPM2_SHA1_DIGEST_SIZE:
+        return EVP_sha1(); /* 20 */
+    case TPM2_SHA256_DIGEST_SIZE:
+        return EVP_sha256(); /* 32 */
+    case TPM2_SHA384_DIGEST_SIZE:
+        return EVP_sha384(); /* 48 */
+    case TPM2_SHA512_DIGEST_SIZE:
+        return EVP_sha512(); /* 64 */
+    default:
+        return NULL;
+    }
+}
+
+/* Computes the digest of data[0..len) and stores it in *out.
+ * digest_size selects the algorithm (20, 32, 48 or 64 bytes).
+ * On success out->size == digest_size, on error out->size == 0.
+ * Returns 0 on success, -1 on error. */
+static TSS2_RC
+compute_digest(const uint8_t *data, size_t len, size_t digest_size, TPM2B_DIGEST *out) {
+    const EVP_MD *md;
+    unsigned int  written = 0;
+
+    if (!out) {
+        return -1;
+    }
+    out->size = 0;
+
+    if (!data && len > 0) {
+        return TSS2_FAPI_RC_BAD_VALUE;
+    }
+    md = md_from_digest_size(digest_size);
+    if (!md) {
+        return TSS2_FAPI_RC_GENERAL_FAILURE;
+    }
+    if (digest_size > sizeof(out->buffer)) {
+        return TSS2_FAPI_RC_BAD_VALUE;
+    }
+    /* Make sure the table agrees with what OpenSSL really produces. */
+    if ((size_t)EVP_MD_size(md) != digest_size) {
+        return TSS2_FAPI_RC_GENERAL_FAILURE;
+    }
+    if (EVP_Digest(data, len, out->buffer, &written, md, NULL) != 1 || written != digest_size) {
+        return TSS2_FAPI_RC_GENERAL_FAILURE;
+    }
+    out->size = (UINT16)digest_size;
+    return 0;
 }
 
 /** Test the FAPI functions for TpmBlobs and certificates.
@@ -108,9 +162,17 @@ test_fapi_key_create_sign(FAPI_CONTEXT *context) {
     size_t       privatesize;
     json_object *jso = NULL;
     char        *description = NULL;
+    size_t       digest_size = 0;
 
     if (strncmp("P_ECC", fapi_profile, 5) != 0)
         sigscheme = "RSA_PSS";
+
+    if ((strncmp("P_ECC384", fapi_profile, 8) == 0)
+        || (strncmp("P_RSA3072", fapi_profile, 9) == 0)) {
+        digest_size = 48;
+    } else {
+        digest_size = 32;
+    }
 
     /* We need to reset the passwords again, in order to not brick physical TPMs */
     r = Fapi_Provision(context, NULL, PASSWORD, NULL);
@@ -230,20 +292,18 @@ test_fapi_key_create_sign(FAPI_CONTEXT *context) {
 #define DATA_SIZE  1050
 #define FILL_VALUE 0xFF
 
-    uint8_t test_data[DATA_SIZE];
+    uint8_t      test_data[DATA_SIZE];
+    TPM2B_DIGEST test_digest;
 
     /* Create an array of size > 1024 filled with 0xff */
     memset(test_data, FILL_VALUE, DATA_SIZE * sizeof(uint8_t));
 
-    /* The sha256 digest of the test array */
-    TPM2B_DIGEST test_digest
-        = { .size = 32,
-            .buffer = { 0xa0, 0x0e, 0x39, 0xbf, 0x64, 0x74, 0xee, 0x12, 0xe0, 0x21, 0x89,
-                        0xd6, 0x1c, 0xc4, 0x18, 0x24, 0xc6, 0x32, 0xe7, 0xf3, 0x4f, 0xf8,
-                        0x0c, 0x5a, 0xf6, 0xb8, 0x96, 0x52, 0x7c, 0xb6, 0x7f, 0x59 } };
+    r = compute_digest(&test_data[0], DATA_SIZE, digest_size, &test_digest);
+    goto_if_error(r, "compute digest", error)
 
-    r = Fapi_DigestAndSign(context, "HS/SRK/mySignKeyRestricted", sigscheme, &test_data[0],
-                           DATA_SIZE, &signature, &signatureSize, NULL, NULL);
+        r
+        = Fapi_DigestAndSign(context, "HS/SRK/mySignKeyRestricted", sigscheme, &test_data[0],
+                             DATA_SIZE, &signature, &signatureSize, NULL, NULL);
     goto_if_error(r, "Error Fapi_Sign", error);
 
     r = Fapi_VerifySignature(context, "HS/SRK/mySignKeyRestricted", &test_digest.buffer[0],
