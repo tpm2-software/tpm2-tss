@@ -8,7 +8,8 @@
 #include "config.h" // IWYU pragma: keep
 #endif
 
-#include <stdlib.h> // for EXIT_FAILURE, EXIT_SUCCESS, NULL
+#include <stdbool.h> // for bool
+#include <stdlib.h>  // for EXIT_FAILURE, EXIT_SUCCESS, NULL
 
 #include "test-esys.h"       // for EXIT_SKIP, test_invoke_esys
 #include "tss2_common.h"     // for TSS2_RC_SUCCESS, TSS2_RC
@@ -37,13 +38,19 @@
  *  - Esys_PolicyGetDigest() (M)
  *  - Esys_StartAuthSession() (M)
  *
+ * Both policy variants are exercised: a policy with PolicyAuthValue, where
+ * the auth value is part of the HMAC key of the command, and a policy without
+ * PolicyAuthValue, where it is not. The response HMAC of this command never
+ * includes the auth value, so ESYS has to derive its length from the session
+ * key alone in both cases.
+ *
  * @param[in,out] esys_context The ESYS_CONTEXT.
  * @retval EXIT_FAILURE
  * @retval EXIT_SKIP
  * @retval EXIT_SUCCESS
  */
-int
-test_esys_policy_nv_undefine_special(ESYS_CONTEXT *esys_context) {
+static int
+test_policy_nv_undefine_special(ESYS_CONTEXT *esys_context, bool with_policy_auth_value) {
     TSS2_RC r;
     ESYS_TR nvHandle = ESYS_TR_NONE;
     ESYS_TR policySession = ESYS_TR_NONE;
@@ -68,8 +75,11 @@ test_esys_policy_nv_undefine_special(ESYS_CONTEXT *esys_context) {
                               TPM2_ALG_SHA256, &sessionTrial);
     goto_if_error(r, "Error: During initialization of policy trial session", error);
 
-    r = Esys_PolicyAuthValue(esys_context, sessionTrial, ESYS_TR_NONE, ESYS_TR_NONE, ESYS_TR_NONE);
-    goto_if_error(r, "Error: PolicyAuthValue", error);
+    if (with_policy_auth_value) {
+        r = Esys_PolicyAuthValue(esys_context, sessionTrial, ESYS_TR_NONE, ESYS_TR_NONE,
+                                 ESYS_TR_NONE);
+        goto_if_error(r, "Error: PolicyAuthValue", error);
+    }
 
     r = Esys_PolicyCommandCode(esys_context, sessionTrial, ESYS_TR_NONE, ESYS_TR_NONE, ESYS_TR_NONE,
                                TPM2_CC_NV_UndefineSpaceSpecial);
@@ -131,8 +141,10 @@ test_esys_policy_nv_undefine_special(ESYS_CONTEXT *esys_context) {
                               TPM2_ALG_SHA256, &policySession);
     goto_if_error(r, "Error: During initialization of policy trial session", error);
 
-    r = Esys_PolicyAuthValue(esys_context, policySession, session, ESYS_TR_NONE, ESYS_TR_NONE);
-    goto_if_error(r, "Error: PolicyAuthValue", error);
+    if (with_policy_auth_value) {
+        r = Esys_PolicyAuthValue(esys_context, policySession, session, ESYS_TR_NONE, ESYS_TR_NONE);
+        goto_if_error(r, "Error: PolicyAuthValue", error);
+    }
 
     r = Esys_PolicyCommandCode(esys_context, policySession, session, ESYS_TR_NONE, ESYS_TR_NONE,
                                TPM2_CC_NV_UndefineSpaceSpecial);
@@ -184,6 +196,15 @@ error:
 
     Esys_Free(policyDigestTrial);
     return failure_return;
+}
+
+int
+test_esys_policy_nv_undefine_special(ESYS_CONTEXT *esys_context) {
+    int rc = test_policy_nv_undefine_special(esys_context, true);
+    if (rc != EXIT_SUCCESS)
+        return rc;
+    /* The index was undefined by the first variant, so it can be defined again. */
+    return test_policy_nv_undefine_special(esys_context, false);
 }
 
 int
