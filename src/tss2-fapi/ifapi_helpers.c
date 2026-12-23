@@ -555,8 +555,8 @@ ifapi_TPMT_PUBLIC_cmp(TPMT_PUBLIC *in1, TPMT_PUBLIC *in2) {
  * @retval int The size of the string ff the printing was successful.
  * @retval -1 if not enough memory can be allocated.
  */
-int
-vasprintf(char **str, const char *fmt, va_list args) {
+static int
+ifapi_vasprintf(char **str, const char *fmt, va_list args) {
     int     size = 0;
     va_list tmpa;
     char   *dmy = NULL;
@@ -591,7 +591,7 @@ ifapi_asprintf(char **str, const char *fmt, ...) {
     int     size = 0;
     va_list args;
     va_start(args, fmt);
-    size = vasprintf(str, fmt, args);
+    size = ifapi_vasprintf(str, fmt, args);
     va_end(args);
     if (size == -1)
         return TSS2_FAPI_RC_MEMORY;
