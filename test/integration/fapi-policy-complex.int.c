@@ -54,11 +54,11 @@ auth_callback(char const *objectPath, char const *description, const char **auth
         *auth = INDEX_PASSWORD1;
     else if (strcmp(objectPath, "/nv/Owner/index-2") == 0)
         *auth = INDEX_PASSWORD2;
-    else if (strcmp(objectPath, "P_ECC/HS/SRK/key-1") == 0)
+    else if (strcmp(objectPath, FAPI_PROFILE "/HS/SRK/key-1") == 0)
         *auth = KEY_PASSWORD1;
-    else if (strcmp(objectPath, "P_ECC/HS/SRK/key-2") == 0)
+    else if (strcmp(objectPath, FAPI_PROFILE "/HS/SRK/key-2") == 0)
         *auth = KEY_PASSWORD2;
-    else if (strcmp(objectPath, "P_ECC/HS/SRK/key-3") == 0)
+    else if (strcmp(objectPath, FAPI_PROFILE "/HS/SRK/key-3") == 0)
         *auth = KEY_PASSWORD3;
     else
         *auth = KEY_PASSWORD4;
