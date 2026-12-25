@@ -80,6 +80,30 @@ daemon_status ()
     return 0
 }
 
+# Print the PID of the daemon that was started as "stdbuf ... <daemon> &".
+#
+# The caller gets the PID from "$!". That is the daemon's PID only if stdbuf
+# exec's the command, as the stdbuf of GNU coreutils does. The stdbuf of
+# uutils coreutils (rust-coreutils) v0.12.0, the default in Ubuntu 27.04,
+# instead forks and waits for the command. Then "$!" is the PID of stdbuf and
+# the check in try_simulator_start() (that the PID owns the data and command
+# ports) never matches.
+#
+# So while the process is a "stdbuf", continue with its child. If stdbuf
+# exec'd (or has no child), the PID is returned unchanged.
+daemon_real_pid ()
+{
+    local pid=$1
+    local child
+
+    while pgrep -x stdbuf | grep -qx "${pid}"; do
+        child=$(pgrep -P "${pid}" | head -n 1)
+        [ -n "${child}" ] || break
+        pid=${child}
+    done
+    echo "${pid}"
+}
+
 # This is a generic function to start a daemon, setup the environment
 # variables, redirect output to a log file, store the PID of the daemon
 # in a file and disconnect the daemon from the parent shell.
@@ -93,12 +117,14 @@ daemon_start ()
 
     env ${daemon_env} stdbuf -o0 -e0 ${daemon_bin} ${daemon_opts} > ${daemon_log_file} 2>&1 &
     local ret=$?
-    local pid=$!
+    local job=$!
     if [ ${ret} -ne 0 ]; then
         echo "failed to start daemon: \"${daemon_bin}\" with env: \"${daemon_env}\""
         exit ${ret}
     fi
     sleep 1
+    local pid
+    pid=$(daemon_real_pid "${job}")
     daemon_status "${pid}"
     if [ $? -ne 0 ]; then
         echo "daemon died after successfully starting in background, check " \
@@ -106,7 +132,7 @@ daemon_start ()
         return 1
     fi
     echo ${pid} > ${daemon_pid_file}
-    disown ${pid}
+    disown ${job}
     echo "successfully started daemon: ${daemon_bin} with PID: ${pid}"
     return 0
 }
