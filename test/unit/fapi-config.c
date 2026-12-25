@@ -11,7 +11,7 @@
 #include <inttypes.h> // for uint8_t
 #include <json.h>     // for json_object_object_del, json_objec...
 #include <stdio.h>    // for NULL, size_t
-#include <stdlib.h>   // for getenv
+#include <stdlib.h>   // for getenv, setenv
 #include <string.h>   // for strlen, strncmp, strdup
 
 #include "../helper/cmocka_all.h" // for assert_ptr_not_equal, assert_true
@@ -134,5 +134,9 @@ main(int argc, char *argv[]) {
         cmocka_unit_test(check_config_json_remove_field_allowed),
         cmocka_unit_test(check_config_json_remove_field_not_allowed),
     };
+    /* The expected directories are derived from HOME; set it, so that the
+     * result does not depend on the environment the test runs in. */
+    if (setenv("HOME", "/nonexistent/fapi-config-test", 1) != 0)
+        return 1;
     return cmocka_run_group_tests(tests, NULL, NULL);
 }
