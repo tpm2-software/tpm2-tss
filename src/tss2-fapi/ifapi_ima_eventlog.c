@@ -839,6 +839,8 @@ TSS2_RC
 ifapi_json_IFAPI_IMA_EVENT_TYPE_deserialize_txt(json_object *jso, IFAPI_IMA_EVENT_TYPE *out) {
     LOG_TRACE("call");
     const char *token = json_object_get_string(jso);
+    return_if_null(token, "Bad value.", TSS2_FAPI_RC_BAD_VALUE);
+
     size_t      i;
     size_t      n = sizeof(deserialize_IFAPI_IMA_EVENT_TYPE_tab)
                / sizeof(deserialize_IFAPI_IMA_EVENT_TYPE_tab[0]);

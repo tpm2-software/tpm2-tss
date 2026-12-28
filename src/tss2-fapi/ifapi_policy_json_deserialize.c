@@ -130,6 +130,8 @@ TSS2_RC
 ifapi_json_TPMI_POLICYTYPE_deserialize_txt(json_object *jso, TPMI_POLICYTYPE *out) {
     LOG_TRACE("call");
     const char *token = json_object_get_string(jso);
+    return_if_null(token, "Bad value.", TSS2_FAPI_RC_BAD_VALUE);
+
     int64_t     i64;
     if (get_number(token, &i64)) {
         *out = (TPMI_POLICYTYPE)i64;
