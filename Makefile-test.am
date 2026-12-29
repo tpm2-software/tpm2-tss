@@ -151,6 +151,7 @@ if ESYS
 TESTS_UNIT += \
     test/unit/esys-context-null \
     test/unit/esys-resubmissions \
+    test/unit/esys-rp-hmac-state \
     test/unit/esys-sequence-finish \
     test/unit/esys-tcti-rcs \
     test/unit/esys-tpm-rcs \
@@ -792,6 +793,15 @@ test_unit_esys_resubmissions_LDADD = $(CMOCKA_LIBS)  $(TESTS_LDADD)
 test_unit_esys_resubmissions_LDFLAGS = $(TESTS_LDFLAGS) $(TSS2_ESYS_LDFLAGS_CRYPTO)
 test_unit_esys_resubmissions_SOURCES = test/unit/esys-resubmissions.c \
                                        test/unit/esys-dummy-defs.h \
+                                       src/tss2-esys/esys_iutil.c \
+                                       src/tss2-esys/esys_crypto.c \
+                                       $(TSS2_ESYS_SRC_CRYPTO) \
+                                       test/helper/cmocka_all.h
+
+test_unit_esys_rp_hmac_state_CFLAGS = $(CMOCKA_CFLAGS) $(TESTS_CFLAGS) $(TSS2_ESYS_CFLAGS_CRYPTO)
+test_unit_esys_rp_hmac_state_LDADD = $(CMOCKA_LIBS)  $(TESTS_LDADD)
+test_unit_esys_rp_hmac_state_LDFLAGS = $(TESTS_LDFLAGS) $(TSS2_ESYS_LDFLAGS_CRYPTO)
+test_unit_esys_rp_hmac_state_SOURCES = test/unit/esys-rp-hmac-state.c \
                                        src/tss2-esys/esys_iutil.c \
                                        src/tss2-esys/esys_crypto.c \
                                        $(TSS2_ESYS_SRC_CRYPTO) \

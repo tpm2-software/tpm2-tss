@@ -813,14 +813,15 @@ iesys_check_rp_hmacs(ESYS_CONTEXT *esys_context, TSS2L_SYS_AUTH_RESPONSE *rspAut
     size_t  rp_digest_size;
     uint8_t rp_digest[sizeof(TPMU_HA)];
 
+    /* Verify all response HMACs before committing any session state, so a
+     * forged response cannot mutate nonceTPM/sessionAttributes (e.g. clear
+     * the encrypt/decrypt bits) when authentication fails. */
     for (int i = 0; i < rspAuths->count; i++) {
         RSRC_NODE_T *session = esys_context->session_tab[i];
         if (session == NULL)
             continue;
 
         IESYS_SESSION *rsrc_session = &session->rsrc.misc.rsrc_session;
-        rsrc_session->nonceTPM = rspAuths->auths[i].nonce;
-        rsrc_session->sessionAttributes = rspAuths->auths[i].sessionAttributes;
         if (rsrc_session->type_policy_session == POLICY_PASSWORD
             || (rsrc_session->sessionType == TPM2_SE_POLICY
                 && rsrc_session->type_policy_session != POLICY_AUTH
@@ -842,7 +843,7 @@ iesys_check_rp_hmacs(ESYS_CONTEXT *esys_context, TSS2L_SYS_AUTH_RESPONSE *rspAut
         rp_hmac.size = sizeof(TPMU_HA);
         r = iesys_crypto_authHmac(
             &esys_context->crypto_backend, rsrc_session->authHash, &rsrc_session->sessionValue[0],
-            rsrc_session->sizeHmacValue, &rp_digest[0], rp_digest_size, &rsrc_session->nonceTPM,
+            rsrc_session->sizeHmacValue, &rp_digest[0], rp_digest_size, &rspAuths->auths[i].nonce,
             &rsrc_session->nonceCaller, NULL, NULL, rspAuths->auths[i].sessionAttributes, &rp_hmac);
         return_if_error(r, "HMAC error");
 
@@ -850,6 +851,13 @@ iesys_check_rp_hmacs(ESYS_CONTEXT *esys_context, TSS2L_SYS_AUTH_RESPONSE *rspAut
             LOG_ERROR("TPM's response auth is invalid for session %i", i);
             return TSS2_ESYS_RC_RSP_AUTH_FAILED;
         }
+    }
+    for (int i = 0; i < rspAuths->count; i++) {
+        RSRC_NODE_T *session = esys_context->session_tab[i];
+        if (session == NULL)
+            continue;
+        session->rsrc.misc.rsrc_session.nonceTPM = rspAuths->auths[i].nonce;
+        session->rsrc.misc.rsrc_session.sessionAttributes = rspAuths->auths[i].sessionAttributes;
     }
     return TSS2_RC_SUCCESS;
 }
