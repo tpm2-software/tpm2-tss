@@ -205,6 +205,41 @@ check_invalidate_event(void **state) {
     ifapi_cleanup_event(&event);
 }
 
+/* The hash algorithm name of a d-ng field must be NUL terminated inside the
+   event. Without the terminator the parser used to advance the offset past the
+   event buffer and read the digest out of bounds (heap-buffer-overflow). */
+static void
+check_unterminated_hash_name(void **state) {
+    const char         *file = "test_ima_unterminated_hash_name.bin";
+    const unsigned char event_log[] = {
+        0x0a, 0x00, 0x00, 0x00,                         /* PCR 10 */
+        0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, /* SHA1 digest (zero) */
+        0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
+        0x00, 0x00, 0x06, 0x00, 0x00, 0x00,                         /* ima type size: "ima-ng" */
+        'i',  'm',  'a',  '-',  'n',  'g',  0x0b, 0x00, 0x00, 0x00, /* event size: 11 */
+        0x28, 0x00, 0x00, 0x00,                                     /* digest buffer size: 40 */
+        's',  'h',  'a',  '2',  '5',  '6',  ':'                     /* no NUL terminator */
+    };
+    uint32_t     pcr_list[1] = { 10 };
+    json_object *json_event_list = NULL;
+    FILE        *fp;
+    TSS2_RC      r;
+
+    fp = fopen(file, "wb");
+    assert_non_null(fp);
+    assert_int_equal(fwrite(event_log, 1, sizeof(event_log), fp), sizeof(event_log));
+    assert_int_equal(fclose(fp), 0);
+
+    r = ifapi_read_ima_event_log(file, &pcr_list[0], 1, &json_event_list);
+    /* The malformed event must be rejected instead of being parsed out of bounds */
+    assert_int_equal(r, TSS2_FAPI_RC_BAD_VALUE);
+
+    if (json_event_list != NULL) {
+        json_object_put(json_event_list);
+    }
+    assert_int_equal(remove(file), 0);
+}
+
 static void
 check_sml_ima_ng_sha1(void **state) {
     check_eventlog("test/data/fapi/eventlog/sml-ima-ng-sha1.bin", sml_ima_ng_sha1, 6);
@@ -225,7 +260,7 @@ main(int argc, char *argv[]) {
     const struct CMUnitTest tests[] = {
         cmocka_unit_test(check_invalidate_event),   cmocka_unit_test(check_get_name),
         cmocka_unit_test(check_sml_ima_sha1),       cmocka_unit_test(check_sml_ima_ng_sha1),
-        cmocka_unit_test(check_sml_ima_sig_sha256),
+        cmocka_unit_test(check_sml_ima_sig_sha256), cmocka_unit_test(check_unterminated_hash_name),
     };
     return cmocka_run_group_tests(tests, NULL, NULL);
 }

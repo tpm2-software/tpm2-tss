@@ -140,6 +140,9 @@ add_number_to_json(UINT32 number, json_object *jso, const char *jso_tag) {
 
 static bool
 zero_digest(UINT8 *buffer, size_t size) {
+    if (size == 0) {
+        return false;
+    }
     if (buffer[0] == 0 && memcmp(&buffer[0], &buffer[1], size - 1) == 0) {
         return true;
     } else {
@@ -257,7 +260,12 @@ digest_with_hash_name_cb(UINT8       *digest,
     return_if_error(r, "Get size from event buffer");
 
     max_strlen = template->event_size - *offset;
-    alg_name_size = strnlen((char *)&buffer[*offset], max_strlen) - 1; /**< strip : */
+    /* The name must be NUL terminated and must at least contain the ':' */
+    if (max_strlen < 2
+        || (alg_name_size = strnlen((char *)&buffer[*offset], max_strlen)) == max_strlen) {
+        return_error(TSS2_FAPI_RC_BAD_VALUE, "Invalid hash name.");
+    }
+    alg_name_size -= 1; /**< strip : */
     if (alg_name_size > CRYPTO_MAX_ALG_NAME) {
         return_error(TSS2_FAPI_RC_BAD_VALUE, "Invalid hash name.");
     }
@@ -275,7 +283,7 @@ digest_with_hash_name_cb(UINT8       *digest,
             return_error(TSS2_FAPI_RC_BAD_VALUE, "Invalid IMA binary format.");
         }
     }
-    if (template->event_size - *offset < (size_t)digest_size) {
+    if (*offset > template->event_size || template->event_size - *offset < (size_t)digest_size) {
         return_error(TSS2_FAPI_RC_BAD_VALUE, "Invalid IMA binary format.");
     }
     LOGBLOB_TRACE(&buffer[*offset], digest_size, "IMA data_hash");
@@ -306,6 +314,9 @@ signature_cb(UINT8       *digest,
     r = get_size_from_buffer(buffer, offset, template, &digest_size);
     return_if_error(r, "Get size from event buffer");
 
+    if (*offset > template->event_size || template->event_size - *offset < (size_t)digest_size) {
+        return_error(TSS2_FAPI_RC_BAD_VALUE, "Invalid IMA binary format.");
+    }
     LOGBLOB_TRACE(&buffer[*offset], digest_size, "IMA Signature:");
     *offset += digest_size;
     return TSS2_RC_SUCCESS;
@@ -333,10 +344,14 @@ eventname_ng_json_cb(UINT8       *digest,
 
     max_strlen = template->event_size - *offset;
     size = strnlen((const char *)&buffer[*offset], max_strlen);
+    /* The name must be NUL terminated inside the event buffer */
+    if (size == max_strlen || size_from_buffer == 0) {
+        return_error(TSS2_FAPI_RC_BAD_VALUE, "Event name not terminated.");
+    }
     if (size != size_from_buffer - 1) {
         size_from_buffer = endian_swap_32(size_from_buffer);
         /* Try with endian swap */
-        if (size != size_from_buffer - 1) {
+        if (size_from_buffer == 0 || size != size_from_buffer - 1) {
             return_error2(TSS2_FAPI_RC_BAD_VALUE,
                           "Invalid digest size, string length: %zu size from buffer: %" PRIu32,
                           size, size_from_buffer);
