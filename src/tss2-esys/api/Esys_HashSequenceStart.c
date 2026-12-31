@@ -9,7 +9,7 @@
 #endif
 
 #include <inttypes.h> // for PRIx32, PRIx16, int32_t
-#include <stddef.h>   // for NULL
+#include <string.h>   // for NULL, memset
 
 #include "esys_int.h"        // for ESYS_CONTEXT, _ESYS_STATE_INIT, RSRC_NO...
 #include "esys_iutil.h"      // for iesys_compute_session_value, check_sess...
@@ -21,6 +21,17 @@
 
 #define LOGMODULE esys
 #include "util/log.h" // for return_state_if_error, LOG_ERROR, LOG_D...
+
+/** Store command parameters inside the ESYS_CONTEXT for use during _Finish */
+static void
+store_input_parameters(ESYS_CONTEXT *esysContext, const TPM2B_AUTH *auth) {
+    if (auth == NULL) {
+        memset(&esysContext->in.HashSequenceStart.authData, 0,
+               sizeof(esysContext->in.HashSequenceStart.authData));
+    } else {
+        esysContext->in.HashSequenceStart.authData = *auth;
+    }
+}
 
 /** One-Call function for TPM2_HashSequenceStart
  *
@@ -150,6 +161,7 @@ Esys_HashSequenceStart_Async(ESYS_CONTEXT     *esysContext,
     /* Check input parameters */
     r = check_session_feasibility(shandle1, shandle2, shandle3, 0);
     return_state_if_error(r, ESYS_STATE_INIT, "Check session usage");
+    store_input_parameters(esysContext, auth);
 
     /* Initial invocation of SAPI to prepare the command buffer with parameters */
     r = Tss2_Sys_HashSequenceStart_Prepare(esysContext->sys, auth, hashAlg);
@@ -294,6 +306,9 @@ Esys_HashSequenceStart_Finish(ESYS_CONTEXT *esysContext, ESYS_TR *sequenceHandle
                         error_cleanup);
 
     sequenceHandleNode->rsrc.name.size = 0;
+
+    /* Store the auth value parameter in the object meta data */
+    sequenceHandleNode->auth = esysContext->in.HashSequenceStart.authData;
     esysContext->state = ESYS_STATE_INIT;
 
     return TSS2_RC_SUCCESS;
