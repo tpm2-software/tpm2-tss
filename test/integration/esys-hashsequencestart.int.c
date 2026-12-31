@@ -72,9 +72,7 @@ test_esys_hashsequencestart(ESYS_CONTEXT *esys_context, ESYS_TR hierarchy) {
     TPM2B_MAX_BUFFER buffer = { .size = 20, .buffer = { 10, 11, 12, 13, 14, 15, 16, 17, 18, 19,
                                                         20, 21, 22, 23, 24, 25, 26, 27, 28, 29 } };
 
-    r = Esys_TR_SetAuth(esys_context, sequenceHandle_handle, &auth);
-    goto_if_error(r, "Error esys TR_SetAuth ", error);
-
+    /* Esys_HashSequenceStart sets the auth value of the sequence, no Esys_TR_SetAuth is needed. */
     r = Esys_SequenceUpdate(esys_context, sequenceHandle_handle,
 #ifdef TEST_SESSION
                             session,
